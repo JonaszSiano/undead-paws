@@ -4,8 +4,9 @@
 (function (g) {
   const FX = g.FX = g.FX || {};
   const NS = 'http://www.w3.org/2000/svg';
-  const DEF = {text: 'NOPE', color: '#d31a1a', size: 125, rot: -14, startScale: 3.4, slamMs: 320, cardShake: 12, screenShake: 10,
-               ringW: 14, rough: 9, grain: 35, opacity: 92, hold: 0, blend: 'normal', splatter: 16, shakeTarget: null, shakeEl: null};
+  // ustawienia zatwierdzone przez Michała (z laboratorium fx-nope.html)
+  const DEF = {text: 'NOPE', color: '#d31a1a', size: 96, rot: -14, startScale: 3.1, slamMs: 390, cardShake: 12, screenShake: 10,
+               ringW: 25, rough: 0, grain: 41, opacity: 92, hold: 0, blend: 'normal', splatter: 33, shakeTarget: null, shakeEl: null};
   let uidN = 0;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));

@@ -69,11 +69,11 @@ const NUM = {size: 0, rot: 0, startScale: 1, slamMs: 0, cardShake: 0, screenShak
 const DEFAULTS = Object.assign({card: 'skip'}, FX.NOPE_DEFAULTS);
 delete DEFAULTS.shakeTarget; delete DEFAULTS.shakeEl;
 let ctl = null, loopT = null;
-function load() { let s = {}; try { s = JSON.parse(localStorage.getItem('fx_nope') || '{}'); } catch (e) {} return Object.assign({}, DEFAULTS, s); }
+function load() { let s = {}; try { s = JSON.parse(localStorage.getItem('fx_nope2') || '{}'); } catch (e) {} return Object.assign({}, DEFAULTS, s); }
 function read() { const o = {}; KEYS.forEach(k => { const e = $(k); o[k] = (k in NUM) ? parseFloat(e.value) : e.value; }); return o; }
 function show() { Object.keys(NUM).forEach(k => { $('v_' + k).textContent = parseFloat($(k).value).toFixed(NUM[k]); }); }
 function apply(o) { KEYS.forEach(k => { $(k).value = o[k]; }); show(); }
-function save() { localStorage.setItem('fx_nope', JSON.stringify(read())); }
+function save() { localStorage.setItem('fx_nope2', JSON.stringify(read())); }
 function playCard() {
   const o = read(); save(); FX.nope.clear($('played'));
   $('cardimg').src = `/assets/cards/${o.card}.jpg`; $('by').textContent = 'Mordeczka zagrywa kartę';
