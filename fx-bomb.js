@@ -54,7 +54,7 @@
     const skipFlight = intro < 450;
     const id = ++uidN;
     const layer = mk('div', 'position:fixed;inset:0;z-index:40;pointer-events:none;overflow:hidden;font-family:Segoe UI,Arial,sans-serif', document.body);
-    const timers = [], anims = []; let raf = 0, stopped = false, resolveFn, state = 'intro', pendingEnd = null;
+    const timers = [], anims = []; let raf = 0, stopped = false, resolveFn, state = 'intro', pendingEnd = null, outcome = null;
     const A = (el, frames, opt) => { const a = el.animate(frames, Object.assign({fill: 'forwards'}, opt)); anims.push(a); return a; };
     const at = (ms, fn) => timers.push(setTimeout(() => { if (!stopped) fn(); }, ms));
     const VW = innerWidth, VH = innerHeight;
@@ -190,6 +190,7 @@
     // --- zgaszenie lontu (Wskrzeszenie) ---
     function defuse() {
       if (state === 'defusing' || state === 'exploding' || state === 'done') return;
+      outcome = 'defused';
       if (state === 'intro') { pendingEnd = 'defuse'; return; }
       state = 'defusing'; burning = false; flameOutAt = performance.now();
       const sp = sparkPos(vis), D = o.defuseMs;
@@ -215,6 +216,7 @@
     // --- wybuch ---
     function explode() {
       if (state === 'defusing' || state === 'exploding' || state === 'done') return;
+      outcome = 'exploded';
       if (state === 'intro') { pendingEnd = 'explode'; return; }
       state = 'exploding'; burning = false;
       const br = svg.getBoundingClientRect(), cx = br.left + br.width / 2, cy = br.top + br.height * 0.62, k = br.width / 400, E = o.explodeMs;
@@ -236,7 +238,7 @@
 
     function cancel() { finish(false); }
     const done = new Promise(res => { resolveFn = res; });
-    const api = {defuse, explode, cancel, done, get state() { return state; }};
+    const api = {defuse, explode, cancel, done, get state() { return state; }, get outcome() { return outcome; }};
     current = api;
     return api;
   }
