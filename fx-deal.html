@@ -48,6 +48,9 @@ textarea{width:100%;height:90px;margin-top:6px;background:#120f19;color:#bdb5d1;
   <label>Kart w talii przed rozdaniem <span id="v_deck"></span></label><input type="range" id="deck_n" min="10" max="70" step="1">
   <label>Kolejność</label>
   <select id="order"><option value="round">Po jednej karcie każdemu, w kółko</option><option value="seq">Najpierw jeden gracz dostaje wszystkie</option></select>
+  <div class="chk"><input type="checkbox" id="firstOn" checked><label style="margin:0;color:#eee9f7">Pierwsza karta każdego: Wskrzeszenie, odkryta</label></div>
+  <label>Pauza po pierwszej rundzie (ms) <span id="v_pauseMs"></span></label><input type="range" id="pauseMs" min="0" max="3000" step="50">
+  <label>Czas lotu pierwszej (odkrytej) karty (ms) <span id="v_firstFlightMs"></span></label><input type="range" id="firstFlightMs" min="400" max="1600" step="20">
   <label>Odstęp między kartami (ms) <span id="v_stepMs"></span></label><input type="range" id="stepMs" min="30" max="400" step="5">
   <label>Czas lotu karty (ms) <span id="v_flightMs"></span></label><input type="range" id="flightMs" min="200" max="1200" step="20">
   <label>Wysokość łuku lotu (px) <span id="v_arc"></span></label><input type="range" id="arc" min="0" max="200" step="2">
@@ -62,17 +65,17 @@ textarea{width:100%;height:90px;margin-top:6px;background:#120f19;color:#bdb5d1;
 <script src="/fx-deal.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const KEYS = ['players_n', 'cardsEach', 'deck_n', 'order', 'stepMs', 'flightMs', 'arc', 'spin'];
-const NUM = {players_n: 0, cardsEach: 0, deck_n: 0, stepMs: 0, flightMs: 0, arc: 0, spin: 0};
+const KEYS = ['players_n', 'cardsEach', 'deck_n', 'order', 'firstOn', 'pauseMs', 'firstFlightMs', 'stepMs', 'flightMs', 'arc', 'spin'];
+const NUM = {players_n: 0, cardsEach: 0, deck_n: 0, pauseMs: 0, firstFlightMs: 0, stepMs: 0, flightMs: 0, arc: 0, spin: 0};
 const SHOW = {players_n: 'players', deck_n: 'deck'};
-const DEFAULTS = {players_n: 4, cardsEach: 8, deck_n: 61, order: 'round', stepMs: 110, flightMs: 520, arc: 70, spin: 14};
+const DEFAULTS = {players_n: 4, cardsEach: 6, deck_n: 46, order: 'round', firstOn: true, pauseMs: 1000, firstFlightMs: 800, stepMs: 110, flightMs: 520, arc: 70, spin: 14};
 const NAMES = ['Agusia', 'Mordeczka', 'Gracz 3', 'Gracz 4', 'Gracz 5'];
 let shown = [], deckShown = 0;
-function load() { let s = {}; try { s = JSON.parse(localStorage.getItem('fx_deal') || '{}'); } catch (e) {} return Object.assign({}, DEFAULTS, s); }
-function read() { const o = {}; KEYS.forEach(k => { const e = $(k); o[k] = (k in NUM) ? parseFloat(e.value) : e.value; }); return o; }
+function load() { let s = {}; try { s = JSON.parse(localStorage.getItem('fx_deal2') || '{}'); } catch (e) {} return Object.assign({}, DEFAULTS, s); }
+function read() { const o = {}; KEYS.forEach(k => { const e = $(k); o[k] = e.type === 'checkbox' ? e.checked : (k in NUM) ? parseFloat(e.value) : e.value; }); return o; }
 function show() { Object.keys(NUM).forEach(k => { $('v_' + (SHOW[k] || k)).textContent = parseFloat($(k).value).toFixed(0); }); }
-function apply(o) { KEYS.forEach(k => { $(k).value = o[k]; }); show(); }
-function save() { localStorage.setItem('fx_deal', JSON.stringify(read())); }
+function apply(o) { KEYS.forEach(k => { const e = $(k); if (e.type === 'checkbox') e.checked = !!o[k]; else e.value = o[k]; }); show(); }
+function save() { localStorage.setItem('fx_deal2', JSON.stringify(read())); }
 function backs(n) { return '<img src="/assets/cards/back.jpg" alt="">'.repeat(Math.min(n, 8)); }
 function renderPlayers() {
   $('players').innerHTML = shown.map((c, i) => `<div class="pl"><div class="nm">${NAMES[i]}</div><div class="ct">${c} kart</div><div class="backs">${backs(c)}</div></div>`).join('');
@@ -86,6 +89,7 @@ async function play() {
   const done = await FX.deal({deckEl: $('deck'), targets: [...document.querySelectorAll('#players .pl .backs')], cardsEach: o.cardsEach, order: o.order,
     count: n, getTarget: i => document.querySelectorAll('#players .pl .backs')[i],
     stepMs: o.stepMs, flightMs: o.flightMs, arc: o.arc, spin: o.spin,
+    firstCard: o.firstOn ? {faceUrl: '/assets/cards/zombie.jpg'} : null, pauseMs: o.pauseMs, firstFlightMs: o.firstFlightMs,
     onLaunch: k => { deckShown = Math.max(0, o.deck_n - (k + 1)); $('deckN').textContent = deckShown; },
     onLand: i => { shown[i]++; renderPlayers(); }});
   if (done && $('loop').checked) setTimeout(() => { if ($('loop').checked) play(); }, 900);

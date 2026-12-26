@@ -33,7 +33,7 @@ const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.f
 
 function createGame(entries, onChange, opts) {
   // czasy sceny z Lontem (ms); testy podają krótsze
-  const K = Object.assign({introMs: 1500, fuseWithMs: 9000, fuseWithoutMs: 4500, explodeMs: 2800, defuseMs: 300, openingMs: null, dealStepMs: 110}, opts || {});
+  const K = Object.assign({introMs: 1500, fuseWithMs: 9000, fuseWithoutMs: 4500, explodeMs: 2800, defuseMs: 300, openingMs: null, dealStepMs: 110, dealFlightMs: 520, firstFlightMs: 800, dealPauseMs: 1000}, opts || {});
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   let uid = 0;
   const mk = t => ({id: ++uid, t});
@@ -64,7 +64,10 @@ function createGame(entries, onChange, opts) {
   g.cur = Math.floor(Math.random() * g.players.length);
   log(`Gra rozpoczęta. Zaczyna ${g.players[g.cur].name}.`);
   // otwarcie partii: ekran stołu tasuje talię i rozdaje karty; na ten czas gra jest zablokowana
-  const openingMs = K.openingMs != null ? K.openingMs : 1900 + g.players.length * (1 + START_CARDS) * K.dealStepMs + 900;
+  // tasowanie ~1,9 s + rozdanie (pierwsza, odkryta runda, pauza, reszta) + zapas
+  const nP = g.players.length, restCards = nP * START_CARDS;
+  const dealMs = (nP - 1) * K.dealStepMs + K.firstFlightMs + K.dealPauseMs + Math.max(0, restCards - 1) * K.dealStepMs + K.dealFlightMs;
+  const openingMs = K.openingMs != null ? K.openingMs : 1900 + dealMs + 900;
   if (openingMs > 0) {
     g.busy = true; g.opening = true;
     g.openT = setTimeout(() => { g.busy = false; g.opening = false; changed(); }, openingMs);

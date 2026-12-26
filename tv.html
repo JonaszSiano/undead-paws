@@ -166,6 +166,7 @@ async function openingSequence(t) {
     await playShuffle(fullDeck);
     await new Promise(r => setTimeout(r, 250));
     await FX.deal({deckEl: document.querySelector('#center .pile .c'), count: t.players.length, getTarget: i => document.querySelectorAll('#players .pl .backs')[i], cardsEach: per,
+      firstCard: {faceUrl: '/assets/cards/zombie.jpg'}, pauseMs: 1000,
       onLaunch: () => { dealDeck = Math.max(0, dealDeck - 1); $('deckN').textContent = dealDeck; },
       onLand: i => { dealShown[i]++; if (state) renderPlayers(state); }});
   } finally { clearTimeout(safety); dealing = false; if (state) { renderPlayers(state); $('deckN').textContent = state.deckCount; } }

@@ -1,12 +1,16 @@
 // Undead Paws - animacja rozdania kart: karty wylatują z talii do graczy (1-5), jedna po drugiej.
-// FX.deal({deckEl, targets:[el,...] albo count + getTarget(i), cardsEach, order, stepMs, flightMs, arc, spin, backUrl, onLaunch, onLand}) -> Promise<boolean>
+// FX.deal({deckEl, count|targets, getTarget(i), cardsEach, order, stepMs, flightMs, arc, spin, backUrl,
+//          firstCard:{faceUrl}, pauseMs, firstFlightMs, onLaunch, onLand}) -> Promise<boolean>
 //   deckEl    - element stosu (z niego startują karty)
-//   getTarget - funkcja (i) => element gracza i; wołana przy każdej karcie, więc może odnajdywać element po przerysowaniu strony
+//   getTarget - funkcja (i) => element gracza i; wołana przy każdej karcie, więc znajdzie element po przerysowaniu strony
 //   order     - 'round' (po jednej karcie każdemu po kolei, w kółko) albo 'seq' (każdy dostaje wszystkie naraz)
+//   firstCard - pierwsza karta każdego gracza leci odkryta (awersem do góry) i dopiero po lądowaniu staje się rewersem;
+//               po pierwszej rundzie jest pauza pauseMs, potem reszta kart rewersem (wymusza order 'round')
 (function (g) {
   const FX = g.FX = g.FX || {};
   const DEF = {cardsEach: 8, order: 'round', stepMs: 110, flightMs: 520, arc: 70, spin: 14, backUrl: '/assets/cards/back.jpg',
-               deckEl: null, targets: [], count: 0, getTarget: null, onLaunch: null, onLand: null};
+               deckEl: null, targets: [], count: 0, getTarget: null, firstCard: null, pauseMs: 1000, firstFlightMs: 800,
+               onLaunch: null, onLand: null};
   let current = null;
   const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -15,6 +19,7 @@
     if (current) current.cancel();
     const n = o.count || o.targets.length, total = n * o.cardsEach;
     if (!n || !o.deckEl || !total) return Promise.resolve(false);
+    if (o.firstCard) o.order = 'round';
     const layer = document.createElement('div');
     layer.style.cssText = 'position:fixed;inset:0;z-index:30;pointer-events:none;overflow:hidden';
     document.body.appendChild(layer);
@@ -31,34 +36,59 @@
     };
     for (let i = 0; i < n; i++) targetRect(i);             // zapamiętaj pozycje na starcie
 
+    const isFirst = k => !!o.firstCard && k < n;
+    const flightOf = k => isFirst(k) ? o.firstFlightMs : o.flightMs;
+    const launchAt = k => (o.firstCard && k >= n) ? (n - 1) * o.stepMs + o.firstFlightMs + o.pauseMs + (k - n) * o.stepMs : k * o.stepMs;
+
     function finish(ok) {
       if (stopped) return; stopped = true; timers.forEach(clearTimeout); layer.remove();
       if (current === api) current = null; resolveFn(!!ok);
     }
     function launch(k) {
-      const i = o.order === 'seq' ? Math.floor(k / o.cardsEach) : k % n;
+      const i = o.order === 'seq' ? Math.floor(k / o.cardsEach) : k % n, first = isFirst(k), flight = flightOf(k);
       const tr = targetRect(i), tx = tr.left + tr.width / 2, ty = tr.top + tr.height / 2;
       const scale = tr.height > 0 ? Math.max(0.15, Math.min(1, tr.height / h)) : 0.25;
+      const r = Math.round(w * 0.07);
       const el = document.createElement('div');
-      el.style.cssText = `position:absolute;left:0;top:0;width:${w}px;height:${h}px;margin:${-h / 2}px 0 0 ${-w / 2}px;` +
-        `background:url(${o.backUrl}) center/cover;border-radius:${Math.round(w * 0.07)}px;box-shadow:0 4px 14px #000a;will-change:transform`;
+      el.style.cssText = `position:absolute;left:0;top:0;width:${w}px;height:${h}px;margin:${-h / 2}px 0 0 ${-w / 2}px;transform-style:preserve-3d;will-change:transform`;
+      const back = document.createElement('div');
+      back.style.cssText = `position:absolute;inset:0;background:url(${o.backUrl}) center/cover;border-radius:${r}px;box-shadow:0 4px 14px #000a;backface-visibility:hidden`;
+      el.appendChild(back);
+      if (first) {                                           // awers (odkryta karta) na odwrocie rewersu
+        const face = document.createElement('div');
+        face.style.cssText = `position:absolute;inset:0;background:url(${o.firstCard.faceUrl}) center/cover;border-radius:${r}px;box-shadow:0 0 22px 4px rgba(182,255,60,.65);backface-visibility:hidden;transform:rotateY(180deg)`;
+        el.appendChild(face);
+      }
       layer.appendChild(el);
-      const r0 = rnd(-4, 4), r1 = rnd(-o.spin, o.spin), mid = (1 + scale) / 2 + 0.12;
+      const r0 = rnd(-4, 4), r1 = rnd(-o.spin, o.spin);
+      const T = (x, y, rot, sc, ry) => `perspective(900px) translate(${x}px,${y}px) rotate(${rot}deg) scale(${sc}) rotateY(${ry}deg)`;
       try {
-        el.animate([
-          {transform: `translate(${sx}px,${sy}px) rotate(${r0}deg) scale(1)`},
-          {transform: `translate(${(sx + tx) / 2}px,${(sy + ty) / 2 - o.arc}px) rotate(${(r0 + r1) / 2}deg) scale(${mid.toFixed(3)})`, offset: 0.5},
-          {transform: `translate(${tx}px,${ty}px) rotate(${r1}deg) scale(${scale.toFixed(3)})`}
-        ], {duration: o.flightMs, easing: 'cubic-bezier(.35,.1,.3,1)', fill: 'forwards'});
+        if (first) {                                         // wylot rewersem, odwrócenie awersem do góry, lot odkryty, przed lądowaniem znów rewers
+          el.animate([
+            {transform: T(sx, sy, r0, 1, 0)},
+            {transform: T(sx + (tx - sx) * 0.3, sy + (ty - sy) * 0.3 - o.arc, r0, 1.35, 180), offset: 0.35},
+            {transform: T(sx + (tx - sx) * 0.6, sy + (ty - sy) * 0.6 - o.arc * 0.6, (r0 + r1) / 2, 1.3, 180), offset: 0.7},
+            {transform: T(tx, ty, r1, scale, 360)}
+          ], {duration: flight, easing: 'cubic-bezier(.4,.1,.3,1)', fill: 'forwards'});
+        } else {
+          el.animate([
+            {transform: T(sx, sy, r0, 1, 0)},
+            {transform: T((sx + tx) / 2, (sy + ty) / 2 - o.arc, (r0 + r1) / 2, ((1 + scale) / 2 + 0.12).toFixed(3), 0), offset: 0.5},
+            {transform: T(tx, ty, r1, scale.toFixed(3), 0)}
+          ], {duration: flight, easing: 'cubic-bezier(.35,.1,.3,1)', fill: 'forwards'});
+        }
       } catch (e) {}
       if (typeof o.onLaunch === 'function') { try { o.onLaunch(k, total, i); } catch (e) {} }
       timers.push(setTimeout(() => {                         // lądowanie liczone zegarem, nie zdarzeniem animacji (pewniejsze)
         if (stopped) return; el.remove(); counts[i]++; landed++;
         if (typeof o.onLand === 'function') { try { o.onLand(i, counts[i], k, total); } catch (e) {} }
+        if (o.firstCard && landed === n && total > n) {        // pierwsza runda wylądowała: pauza, potem reszta kart
+          for (let q = n; q < total; q++) timers.push(setTimeout(() => { if (!stopped) launch(q); }, o.pauseMs + (q - n) * o.stepMs));
+        }
         if (landed >= total) finish(true);
-      }, o.flightMs));
+      }, flight));
     }
-    for (let k = 0; k < total; k++) timers.push(setTimeout(() => { if (!stopped) launch(k); }, k * o.stepMs));
+    for (let k = 0; k < total; k++) { if (o.firstCard && k >= n) break; timers.push(setTimeout(() => { if (!stopped) launch(k); }, k * o.stepMs)); }
     const api = {cancel: () => finish(false), done};
     current = api;
     return done;
@@ -66,5 +96,14 @@
   FX.deal = deal;
   FX.dealStop = () => { if (current) current.cancel(); };
   FX.DEAL_DEFAULTS = DEF;
-  FX.dealDuration = (players, cardsEach, o) => { const c = Object.assign({}, DEF, o || {}); return Math.max(0, players * cardsEach - 1) * c.stepMs + c.flightMs; };
+  // łączny czas rozdania (ms), np. do blokady gry po stronie serwera
+  FX.dealDuration = (players, cardsEach, o) => {
+    const c = Object.assign({}, DEF, o || {}), n = players, total = n * cardsEach;
+    if (total <= 0) return 0;
+    if (c.firstCard) {
+      const rest = n * (cardsEach - 1);
+      return rest > 0 ? (n - 1) * c.stepMs + c.firstFlightMs + c.pauseMs + (rest - 1) * c.stepMs + c.flightMs : (n - 1) * c.stepMs + c.firstFlightMs;
+    }
+    return Math.max(0, total - 1) * c.stepMs + c.flightMs;
+  };
 })(typeof window !== 'undefined' ? window : globalThis);
