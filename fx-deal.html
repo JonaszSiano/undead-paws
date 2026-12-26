@@ -8,13 +8,20 @@
 *{box-sizing:border-box}
 body{margin:0;background:radial-gradient(ellipse at 50% 30%,#2a2142 0%,#120f1c 75%);color:#eee9f7;font-family:Segoe UI,Arial,sans-serif;height:100vh;overflow:hidden}
 #app{position:absolute;inset:0 340px 0 0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:3vh 2vw}
-#players{display:flex;gap:1.2vw;justify-content:center;flex-wrap:wrap}
+#players{display:flex;gap:1.2vw;justify-content:center;flex-wrap:wrap;align-items:flex-start}
 .pl{min-width:14vw;padding:.8vh 1.4vw;background:#241e33;border-radius:12px;text-align:center}
 .pl .nm{font-size:2.2vh;font-weight:600}
 .pl .ct{font-size:1.7vh;color:#b8a9e6}
 .backs{display:flex;justify-content:center;margin-top:.4vh;height:3.4vw}
 .backs img{height:100%;margin-left:-1.2vw;border-radius:3px}
 .backs img:first-child{margin-left:0}
+#players.dealing .backs{height:7vw;align-items:flex-end}
+#players.dealing .backs img{height:3.4vw}
+#players.dealing .backs img.up{height:100%;box-shadow:0 0 14px #b6ff3c99;border-radius:4px}
+@keyframes turnout{to{transform:perspective(600px) rotateY(90deg)}}
+@keyframes flipin{from{transform:perspective(600px) rotateY(-90deg)}to{transform:perspective(600px) rotateY(0)}}
+.backs img.turnout{animation:turnout .22s ease-in forwards}
+.backs img.flipin{animation:flipin .22s ease-out}
 .center{flex:1;display:flex;align-items:center;justify-content:center}
 .pile{text-align:center;font-size:1.8vh;color:#b8a9e6}
 .pile .c{width:10vw;aspect-ratio:5/7;border-radius:10px;overflow:hidden;background:#3b3157;border:3px solid #7a6aa8;margin:0 auto .6vh}
@@ -70,28 +77,39 @@ const NUM = {players_n: 0, cardsEach: 0, deck_n: 0, pauseMs: 0, firstFlightMs: 0
 const SHOW = {players_n: 'players', deck_n: 'deck'};
 const DEFAULTS = {players_n: 4, cardsEach: 6, deck_n: 46, order: 'round', firstOn: true, pauseMs: 1000, firstFlightMs: 800, stepMs: 110, flightMs: 520, arc: 70, spin: 14};
 const NAMES = ['Agusia', 'Mordeczka', 'Gracz 3', 'Gracz 4', 'Gracz 5'];
-let shown = [], deckShown = 0;
+let shown = [], deckShown = 0, up = [], flip = [], dealingLab = false;
 function load() { let s = {}; try { s = JSON.parse(localStorage.getItem('fx_deal2') || '{}'); } catch (e) {} return Object.assign({}, DEFAULTS, s); }
 function read() { const o = {}; KEYS.forEach(k => { const e = $(k); o[k] = e.type === 'checkbox' ? e.checked : (k in NUM) ? parseFloat(e.value) : e.value; }); return o; }
 function show() { Object.keys(NUM).forEach(k => { $('v_' + (SHOW[k] || k)).textContent = parseFloat($(k).value).toFixed(0); }); }
 function apply(o) { KEYS.forEach(k => { const e = $(k); if (e.type === 'checkbox') e.checked = !!o[k]; else e.value = o[k]; }); show(); }
 function save() { localStorage.setItem('fx_deal2', JSON.stringify(read())); }
 function backs(n) { return '<img src="/assets/cards/back.jpg" alt="">'.repeat(Math.min(n, 8)); }
+function backsFor(c, i) {
+  if (up[i] && c >= 1) return '<img class="up" src="/assets/cards/zombie.jpg" alt="">' + backs(c - 1);
+  if (flip[i] && c >= 1) return '<img class="flipin" src="/assets/cards/back.jpg" alt="">' + backs(c - 1);
+  return backs(c);
+}
+function turnDownLab() {
+  document.querySelectorAll('#players .backs img.up').forEach(e => e.classList.add('turnout'));
+  setTimeout(() => { flip = up.slice(); up = up.map(() => false); renderPlayers(); setTimeout(() => { flip = flip.map(() => false); }, 300); }, 230);
+}
 function renderPlayers() {
-  $('players').innerHTML = shown.map((c, i) => `<div class="pl"><div class="nm">${NAMES[i]}</div><div class="ct">${c} kart</div><div class="backs">${backs(c)}</div></div>`).join('');
+  $('players').className = dealingLab ? 'dealing' : '';
+  $('players').innerHTML = shown.map((c, i) => `<div class="pl"><div class="nm">${NAMES[i]}</div><div class="ct">${c} kart</div><div class="backs">${backsFor(c, i)}</div></div>`).join('');
   $('deckN').textContent = deckShown;
 }
 async function play() {
   const o = read(); save();
   FX.dealStop();
-  const n = o.players_n; shown = new Array(n).fill(0); deckShown = o.deck_n; renderPlayers();
+  const n = o.players_n; shown = new Array(n).fill(0); up = new Array(n).fill(false); flip = new Array(n).fill(false); dealingLab = true; deckShown = o.deck_n; renderPlayers();
   const total = n * o.cardsEach;
   const done = await FX.deal({deckEl: $('deck'), targets: [...document.querySelectorAll('#players .pl .backs')], cardsEach: o.cardsEach, order: o.order,
     count: n, getTarget: i => document.querySelectorAll('#players .pl .backs')[i],
     stepMs: o.stepMs, flightMs: o.flightMs, arc: o.arc, spin: o.spin,
-    firstCard: o.firstOn ? {faceUrl: '/assets/cards/zombie.jpg'} : null, pauseMs: o.pauseMs, firstFlightMs: o.firstFlightMs,
+    firstCard: o.firstOn ? {faceUrl: '/assets/cards/zombie.jpg', heightPx: innerWidth * 0.07} : null, restHeightPx: innerWidth * 0.034, pauseMs: o.pauseMs, firstFlightMs: o.firstFlightMs, onRestStart: turnDownLab,
     onLaunch: k => { deckShown = Math.max(0, o.deck_n - (k + 1)); $('deckN').textContent = deckShown; },
-    onLand: i => { shown[i]++; renderPlayers(); }});
+    onLand: (i, c, k, total, first) => { if (first) up[i] = true; shown[i]++; renderPlayers(); }});
+  dealingLab = false; up = up.map(() => false); flip = flip.map(() => false); renderPlayers();
   if (done && $('loop').checked) setTimeout(() => { if ($('loop').checked) play(); }, 900);
 }
 function stopFx() { $('loop').checked = false; FX.dealStop(); }

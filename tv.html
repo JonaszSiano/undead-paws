@@ -35,6 +35,13 @@ html,body{margin:0;height:100%;overflow:hidden;background:#120f1c;color:#eee9f7;
 .backs{display:flex;justify-content:center;margin-top:calc(var(--u)*.4);height:calc(var(--u)*3.2)}
 .backs img{height:100%;margin-left:calc(var(--u)*-1.2);border-radius:calc(var(--u)*.3)}
 .backs img:first-child{margin-left:0}
+#players.dealing .backs{height:calc(var(--u)*7);align-items:flex-end}
+#players.dealing .backs img{height:calc(var(--u)*3.2)}
+#players.dealing .backs img.up{height:100%;box-shadow:0 0 14px #b6ff3c99;border-radius:calc(var(--u)*.4)}
+@keyframes turnout{to{transform:perspective(600px) rotateY(90deg)}}
+@keyframes flipin{from{transform:perspective(600px) rotateY(-90deg)}to{transform:perspective(600px) rotateY(0)}}
+.backs img.turnout{animation:turnout .22s ease-in forwards}
+.backs img.flipin{animation:flipin .22s ease-out}
 
 #center{flex:1;display:flex;align-items:center;justify-content:center;gap:calc(var(--u)*5);position:relative}
 .pile{text-align:center;font-size:calc(var(--u)*1.7);color:#b8a9e6}
@@ -157,18 +164,18 @@ function maybeShuffle(t) {
 }
 
 // start partii: talia tasuje się w całości (z kartami, które zaraz trafią do rąk), potem karty lecą do graczy
-let dealing = false, dealShown = [], dealDeck = 0;
+let dealing = false, dealShown = [], dealDeck = 0, dealUp = [], dealFlip = [];
 async function openingSequence(t) {
   const per = Math.max(...t.players.map(p => p.count)), fullDeck = t.deckCount + t.players.reduce((a, p) => a + p.count, 0);
-  dealing = true; dealShown = t.players.map(() => 0); dealDeck = fullDeck; renderPlayers(t); $('deckN').textContent = dealDeck;
+  dealing = true; dealShown = t.players.map(() => 0); dealUp = t.players.map(() => false); dealFlip = t.players.map(() => false); dealDeck = fullDeck; renderPlayers(t); $('deckN').textContent = dealDeck;
   const safety = setTimeout(() => { dealing = false; if (state) { renderPlayers(state); $('deckN').textContent = state.deckCount; } }, 20000);
   try {
     await playShuffle(fullDeck);
     await new Promise(r => setTimeout(r, 250));
     await FX.deal({deckEl: document.querySelector('#center .pile .c'), count: t.players.length, getTarget: i => document.querySelectorAll('#players .pl .backs')[i], cardsEach: per,
-      firstCard: {faceUrl: '/assets/cards/zombie.jpg'}, pauseMs: 1000,
+      firstCard: {faceUrl: '/assets/cards/zombie.jpg', heightPx: innerWidth * 0.07}, restHeightPx: innerWidth * 0.032, pauseMs: 1000, onRestStart: turnDown,
       onLaunch: () => { dealDeck = Math.max(0, dealDeck - 1); $('deckN').textContent = dealDeck; },
-      onLand: i => { dealShown[i]++; if (state) renderPlayers(state); }});
+      onLand: (i, c, k, total, first) => { if (first) dealUp[i] = true; dealShown[i]++; if (state) renderPlayers(state); }});
   } finally { clearTimeout(safety); dealing = false; if (state) { renderPlayers(state); $('deckN').textContent = state.deckCount; } }
 }
 
@@ -181,9 +188,21 @@ function drawLobby(p){
   }).join('') + '<div id="hint">Gdy wszyscy mają Ready, ktoś klika „Start gry” na telefonie.</div>';
 }
 function backs(n){ const k = Math.min(n, 8); return '<img src="/assets/cards/back.jpg" alt="">'.repeat(k); }
+function backsDeal(c, i){
+  const k = Math.min(c, 8);
+  if (dealUp[i] && c >= 1) return '<img class="up" src="/assets/cards/zombie.jpg" alt="">' + backs(k - 1);        // pierwsza karta leży odkryta
+  if (dealFlip[i] && c >= 1) return '<img class="flipin" src="/assets/cards/back.jpg" alt="">' + backs(k - 1);   // chwila obrotu na rewers
+  return backs(k);
+}
 function renderPlayers(t){
+  $('players').className = dealing ? 'dealing' : '';
   $('players').innerHTML = t.players.map((p, i) => { const c = dealing ? (dealShown[i] || 0) : p.count;
-    return `<div class="pl ${p.cur && !dealing ? 'cur' : ''} ${p.alive ? '' : 'dead'}"><div class="nm">${esc(p.name)}</div><div class="ct">${p.alive ? c + ' kart' : 'martwy'}</div><div class="backs">${p.alive ? backs(c) : ''}</div></div>`; }).join('');
+    return `<div class="pl ${p.cur && !dealing ? 'cur' : ''} ${p.alive ? '' : 'dead'}"><div class="nm">${esc(p.name)}</div><div class="ct">${p.alive ? c + ' kart' : 'martwy'}</div><div class="backs">${p.alive ? (dealing ? backsDeal(c, i) : backs(c)) : ''}</div></div>`; }).join('');
+}
+// koniec pauzy: odkryte karty obracają się na rewers (animacja), potem rusza reszta rozdania
+function turnDown() {
+  document.querySelectorAll('#players .backs img.up').forEach(e => e.classList.add('turnout'));
+  setTimeout(() => { dealFlip = dealUp.slice(); dealUp = dealUp.map(() => false); if (state) renderPlayers(state); setTimeout(() => { dealFlip = dealFlip.map(() => false); }, 300); }, 230);
 }
 
 function drawTable(t){

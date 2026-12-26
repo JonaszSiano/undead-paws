@@ -4,13 +4,14 @@
 //   deckEl    - element stosu (z niego startują karty)
 //   getTarget - funkcja (i) => element gracza i; wołana przy każdej karcie, więc znajdzie element po przerysowaniu strony
 //   order     - 'round' (po jednej karcie każdemu po kolei, w kółko) albo 'seq' (każdy dostaje wszystkie naraz)
-//   firstCard - pierwsza karta każdego gracza leci odkryta (awersem do góry) i dopiero po lądowaniu staje się rewersem;
-//               po pierwszej rundzie jest pauza pauseMs, potem reszta kart rewersem (wymusza order 'round')
+//   firstCard - pierwsza karta każdego gracza leci odkryta (awersem do góry) i ląduje odkryta ({faceUrl, heightPx});
+//               strona trzyma ją odkrytą przez pauzę pauseMs, a w onRestStart() odwraca ją i rusza reszta kart rewersem
+//   restHeightPx - wysokość, na jaką lądują karty rewersem (px); onLand(i, count, k, total, isFirst)
 (function (g) {
   const FX = g.FX = g.FX || {};
   const DEF = {cardsEach: 8, order: 'round', stepMs: 110, flightMs: 520, arc: 70, spin: 14, backUrl: '/assets/cards/back.jpg',
-               deckEl: null, targets: [], count: 0, getTarget: null, firstCard: null, pauseMs: 1000, firstFlightMs: 800,
-               onLaunch: null, onLand: null};
+               deckEl: null, targets: [], count: 0, getTarget: null, firstCard: null, pauseMs: 1000, firstFlightMs: 800, restHeightPx: 0,
+               onLaunch: null, onLand: null, onRestStart: null};
   let current = null;
   const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -46,8 +47,10 @@
     }
     function launch(k) {
       const i = o.order === 'seq' ? Math.floor(k / o.cardsEach) : k % n, first = isFirst(k), flight = flightOf(k);
-      const tr = targetRect(i), tx = tr.left + tr.width / 2, ty = tr.top + tr.height / 2;
-      const scale = tr.height > 0 ? Math.max(0.15, Math.min(1, tr.height / h)) : 0.25;
+      const tr = targetRect(i), tx = tr.left + tr.width / 2;
+      const landH = first ? ((o.firstCard && o.firstCard.heightPx) || 0) : (o.restHeightPx || 0);
+      const ty = landH > 0 && tr.height > 0 ? tr.top + tr.height - Math.min(landH, tr.height) / 2 : tr.top + tr.height / 2;
+      const scale = landH > 0 ? Math.max(0.1, Math.min(1.2, landH / h)) : (tr.height > 0 ? Math.max(0.15, Math.min(1, tr.height / h)) : 0.25);
       const r = Math.round(w * 0.07);
       const el = document.createElement('div');
       el.style.cssText = `position:absolute;left:0;top:0;width:${w}px;height:${h}px;margin:${-h / 2}px 0 0 ${-w / 2}px;transform-style:preserve-3d;will-change:transform`;
@@ -67,8 +70,8 @@
           el.animate([
             {transform: T(sx, sy, r0, 1, 0)},
             {transform: T(sx + (tx - sx) * 0.3, sy + (ty - sy) * 0.3 - o.arc, r0, 1.35, 180), offset: 0.35},
-            {transform: T(sx + (tx - sx) * 0.6, sy + (ty - sy) * 0.6 - o.arc * 0.6, (r0 + r1) / 2, 1.3, 180), offset: 0.7},
-            {transform: T(tx, ty, r1, scale, 360)}
+            {transform: T(sx + (tx - sx) * 0.6, sy + (ty - sy) * 0.6 - o.arc * 0.6, r0 / 2, 1.2, 180), offset: 0.7},
+            {transform: T(tx, ty, 0, scale, 180)}
           ], {duration: flight, easing: 'cubic-bezier(.4,.1,.3,1)', fill: 'forwards'});
         } else {
           el.animate([
@@ -81,9 +84,13 @@
       if (typeof o.onLaunch === 'function') { try { o.onLaunch(k, total, i); } catch (e) {} }
       timers.push(setTimeout(() => {                         // lądowanie liczone zegarem, nie zdarzeniem animacji (pewniejsze)
         if (stopped) return; el.remove(); counts[i]++; landed++;
-        if (typeof o.onLand === 'function') { try { o.onLand(i, counts[i], k, total); } catch (e) {} }
+        if (typeof o.onLand === 'function') { try { o.onLand(i, counts[i], k, total, first); } catch (e) {} }
         if (o.firstCard && landed === n && total > n) {        // pierwsza runda wylądowała: pauza, potem reszta kart
-          for (let q = n; q < total; q++) timers.push(setTimeout(() => { if (!stopped) launch(q); }, o.pauseMs + (q - n) * o.stepMs));
+          for (let q = n; q < total; q++) timers.push(setTimeout(() => {
+            if (stopped) return;
+            if (q === n && typeof o.onRestStart === 'function') { try { o.onRestStart(); } catch (e) {} }   // pauza skończona: odkryte karty odwracają się, rusza reszta
+            launch(q);
+          }, o.pauseMs + (q - n) * o.stepMs));
         }
         if (landed >= total) finish(true);
       }, flight));
