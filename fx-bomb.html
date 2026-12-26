@@ -55,9 +55,9 @@ textarea{width:100%;height:90px;margin-top:6px;background:#120f19;color:#bdb5d1;
   <label>Długość lontu (ms) <span id="v_fuseMs"></span></label><input type="range" id="fuseMs" min="2000" max="15000" step="250">
   <label>Wstęp: karta z talii do bomby (ms) <span id="v_introMs"></span></label><input type="range" id="introMs" min="800" max="3000" step="100">
   <label>Czas wybuchu (ms) <span id="v_explodeMs"></span></label><input type="range" id="explodeMs" min="1500" max="5000" step="100">
-  <label>Czas zgaszenia i powrotu karty (ms) <span id="v_defuseMs"></span></label><input type="range" id="defuseMs" min="1000" max="3500" step="100">
+  <label>Czas znikania bomby po zgaszeniu (ms) <span id="v_defuseMs"></span></label><input type="range" id="defuseMs" min="250" max="1200" step="50">
   <label>Siła drżenia obrazu (px) <span id="v_shake"></span></label><input type="range" id="shake" min="0" max="40" step="1">
-  <div style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13px"><input type="checkbox" id="chain" checked><label style="margin:0;color:#eee9f7">Po zgaszeniu odpal efekt Wskrzeszenia (z kartą)</label></div>
+  <div style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13px"><input type="checkbox" id="chain" checked><label style="margin:0;color:#eee9f7">Przywołanie Wskrzeszenia startuje razem z zgaszeniem</label></div>
   <button class="alt" onclick="resetDefaults()">Przywróć domyślne</button>
   <button class="alt" onclick="exportSettings()">Pokaż ustawienia do skopiowania</button>
   <textarea id="out" readonly placeholder="Tu pojawią się ustawienia. Skopiuj je i wklej w czacie."></textarea>
@@ -70,31 +70,26 @@ textarea{width:100%;height:90px;margin-top:6px;background:#120f19;color:#bdb5d1;
 const $ = id => document.getElementById(id);
 const KEYS = ['by', 'fuseMs', 'introMs', 'explodeMs', 'defuseMs', 'shake', 'auto', 'chain'];
 const NUM = {fuseMs: 0, introMs: 0, explodeMs: 0, defuseMs: 0, shake: 0};
-const DEFAULTS = {by: 'Mordeczka', fuseMs: 9000, introMs: 1500, explodeMs: 2800, defuseMs: 1800, shake: 16, auto: 'none', chain: true};
+const DEFAULTS = {by: 'Mordeczka', fuseMs: 9000, introMs: 1500, explodeMs: 2800, defuseMs: 450, shake: 16, auto: 'none', chain: true};
 let ctl = null, autoTimer = null;
-function load() { let s = {}; try { s = JSON.parse(localStorage.getItem('fx_bomb') || '{}'); } catch (e) {} return Object.assign({}, DEFAULTS, s); }
+function load() { let s = {}; try { s = JSON.parse(localStorage.getItem('fx_bomb2') || '{}'); } catch (e) {} return Object.assign({}, DEFAULTS, s); }
 function read() { const o = {}; KEYS.forEach(k => { const e = $(k); o[k] = e.type === 'checkbox' ? e.checked : (k in NUM) ? parseFloat(e.value) : e.value; }); return o; }
 function show() { Object.keys(NUM).forEach(k => { $('v_' + k).textContent = parseFloat($(k).value).toFixed(NUM[k]); }); }
 function apply(o) { KEYS.forEach(k => { const e = $(k); if (e.type === 'checkbox') e.checked = !!o[k]; else e.value = o[k]; }); show(); }
-function save() { localStorage.setItem('fx_bomb', JSON.stringify(read())); }
+function save() { localStorage.setItem('fx_bomb2', JSON.stringify(read())); }
 function drawBomb() {
   const o = read(); save(); clearTimeout(autoTimer);
   ctl = FX.bomb.start({by: o.by, introMs: o.introMs, fuseMs: o.fuseMs, explodeMs: o.explodeMs, defuseMs: o.defuseMs, shake: o.shake,
-                       deckEl: $('deck'), shakeTarget: $('app')});
+                       deckEl: $('deck'), shakeTarget: $('app'), onDefuse: summonNow});
   if (o.auto === 'defuse') autoTimer = setTimeout(doDefuse, 4000);
   if (o.auto === 'defuseLate') autoTimer = setTimeout(doDefuse, o.introMs + o.fuseMs - 1000);
 }
-function doDefuse() {
-  if (!ctl) return;
-  const c = ctl, o = read();
-  c.defuse();
-  // jak w grze: po zgaszeniu lontu wchodzi efekt przywołania Wskrzeszenia (z Twoimi ustawieniami z fx-zombie.html)
-  c.done.then(() => {
-    if (c.outcome !== 'defused' || !o.chain) return;
-    let s = {}; try { s = JSON.parse(localStorage.getItem('fx_summon2') || '{}'); } catch (e) {}
-    FX.summon(Object.assign({}, FX.SUMMON_DEFAULTS, s, {by: o.by, name: 'Wskrzeszenie', shakeTarget: $('app')}));
-  });
+function summonNow() {
+  const o = read(); if (!o.chain) return;
+  let s = {}; try { s = JSON.parse(localStorage.getItem('fx_summon2') || '{}'); } catch (e) {}
+  FX.summon(Object.assign({}, FX.SUMMON_DEFAULTS, s, {by: o.by, name: 'Wskrzeszenie', shakeTarget: $('app')}));
 }
+function doDefuse() { if (ctl) ctl.defuse(); }
 function doExplode() { if (ctl) ctl.explode(); }
 function doCancel() { clearTimeout(autoTimer); FX.bombStop(); }
 function resetDefaults() { apply(DEFAULTS); save(); }

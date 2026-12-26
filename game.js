@@ -33,7 +33,7 @@ const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.f
 
 function createGame(entries, onChange, opts) {
   // czasy sceny z Lontem (ms); testy podają krótsze
-  const K = Object.assign({introMs: 1500, fuseWithMs: 9000, fuseWithoutMs: 4500, explodeMs: 2800, defuseMs: 1800}, opts || {});
+  const K = Object.assign({introMs: 1500, fuseWithMs: 9000, fuseWithoutMs: 4500, explodeMs: 2800, defuseMs: 300}, opts || {});
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   let uid = 0;
   const mk = t => ({id: ++uid, t});
@@ -134,7 +134,7 @@ function createGame(entries, onChange, opts) {
       else await sleep(K.introMs + fuse);
       if (g.destroyed) return;
       if (saved) {
-        g.bomb.state = 'defused'; log(`${p.name} gasi lont!`); changed();
+        g.bomb.state = 'defused'; setLast(p, 'zombie', 'Wskrzeszenie', 'save'); log(`${p.name} gasi lont!`); changed();   // bomba znika i przywołanie startuje w tej samej chwili
         await sleep(K.defuseMs); if (g.destroyed) return;
         await playZombie(p, z, c);
       } else {
@@ -145,7 +145,7 @@ function createGame(entries, onChange, opts) {
     } finally { g.busy = false; }
   }
   async function playZombie(p, z, c) {
-    p.hand.splice(p.hand.indexOf(z), 1); g.discard.push(z); setLast(p, 'zombie', 'Wskrzeszenie', 'save');
+    p.hand.splice(p.hand.indexOf(z), 1); g.discard.push(z);
     const d = dead();
     let revived = null;
     if (d.length) {

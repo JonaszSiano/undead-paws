@@ -2,33 +2,32 @@
 // Lont się wypala => wybuch. Zagranie Wskrzeszenia => zgaszenie ognia i powrót karty do talii.
 // Bomba (okrągła, z łapą), lont, iskry, dym i wybuch to własny projekt, rysowany w SVG i na canvasie.
 // FX.bomb.start({by, introMs, fuseMs, remainMs, explodeMs, defuseMs, cardImg, deckEl, shakeTarget, shake})
-//   -> {defuse(), explode(), cancel(), done: Promise, state}
+//   (opcjonalnie onDefuse: wywoływane w chwili, gdy zaczyna się zgaszenie)
+//   -> {defuse(), explode(), cancel(), done: Promise, state, outcome}
 (function (g) {
   const FX = g.FX = g.FX || {};
   const NS = 'http://www.w3.org/2000/svg';
-  const DEF = {by: 'Gracz', introMs: 1500, fuseMs: 9000, remainMs: null, explodeMs: 2800, defuseMs: 1800, shake: 16,
+  const DEF = {by: 'Gracz', introMs: 1500, fuseMs: 9000, remainMs: null, explodeMs: 2800, defuseMs: 450, shake: 16,
                cardImg: '/assets/cards/explode.jpg', backImg: '/assets/placeholders/back.svg', deckEl: null, shakeTarget: null};
   let current = null, uidN = 0;
 
   const mk = (tag, css, parent) => { const e = document.createElement(tag); e.style.cssText = css; if (parent) parent.appendChild(e); return e; };
   const rnd = (a, b) => a + Math.random() * (b - a);
 
-  const bombSvg = id => `
+  const bombSvg = (id, img) => `
 <svg viewBox="0 0 400 500" xmlns="${NS}" style="display:block;width:100%;height:auto;overflow:visible">
  <defs>
   <radialGradient id="ubBody${id}" cx="36%" cy="30%" r="80%"><stop offset="0" stop-color="#52457c"/><stop offset=".5" stop-color="#1e1833"/><stop offset="1" stop-color="#06040e"/></radialGradient>
   <linearGradient id="ubCap${id}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7b8099"/><stop offset=".45" stop-color="#e6e9f5"/><stop offset="1" stop-color="#5d627c"/></linearGradient>
+  <clipPath id="ubClip${id}"><rect x="148" y="240" width="104" height="147" rx="7"/></clipPath>
   <mask id="ubMask${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="400" height="500"><path class="ub-mask-path" d="M200 142 C198 98 252 108 250 72 S 300 30 338 50" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="butt"/></mask>
  </defs>
  <ellipse cx="200" cy="474" rx="125" ry="14" fill="#000" opacity=".35"/>
  <circle cx="200" cy="310" r="142" fill="url(#ubBody${id})" stroke="#2d2549" stroke-width="5"/>
  <path d="M104 262 Q122 206 186 190" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="12" stroke-linecap="round"/>
- <g fill="#b6ff3c" opacity=".92">
-  <ellipse cx="200" cy="352" rx="46" ry="36"/>
-  <ellipse cx="146" cy="304" rx="16" ry="22" transform="rotate(-24 146 304)"/>
-  <ellipse cx="180" cy="274" rx="16" ry="23"/>
-  <ellipse cx="220" cy="274" rx="16" ry="23"/>
-  <ellipse cx="254" cy="304" rx="16" ry="22" transform="rotate(24 254 304)"/>
+ <g transform="rotate(-5 200 314)">
+  <rect x="145" y="237" width="110" height="153" rx="10" fill="#3b3157" stroke="#b6ff3c" stroke-width="3.5"/>
+  <image href="${img}" x="148" y="240" width="104" height="147" preserveAspectRatio="xMidYMid slice" clip-path="url(#ubClip${id})"/>
  </g>
  <rect x="162" y="152" width="76" height="46" rx="9" fill="url(#ubCap${id})" stroke="#4a4e68" stroke-width="3"/>
  <rect x="172" y="140" width="56" height="18" rx="6" fill="#a4aac6" stroke="#4a4e68" stroke-width="2"/>
@@ -76,7 +75,7 @@
 
     // --- bomba ---
     const bw = mk('div', `position:absolute;left:50%;top:48%;width:min(27vw,${VH * 0.62}px);transform:translate(-50%,-50%) scale(.35);opacity:0;will-change:transform,filter`, layer);
-    bw.innerHTML = bombSvg(id);
+    bw.innerHTML = bombSvg(id, o.cardImg);
     const svg = bw.querySelector('svg'), maskPath = bw.querySelector('.ub-mask-path');
     const L = maskPath.getTotalLength();
     const setVis = v => { maskPath.style.strokeDasharray = `${Math.max(0, v)} ${L + 80}`; };
@@ -187,30 +186,23 @@
     }
     const fadeOutAndFinish = ms => { A(layer, [{opacity: 1}, {opacity: 0}], {duration: 350, easing: 'ease-in'}); at(ms, () => finish(true)); };
 
-    // --- zgaszenie lontu (Wskrzeszenie) ---
+    // --- zgaszenie lontu (Wskrzeszenie): bomba znika od razu, w tej samej chwili startuje przywołanie ---
     function defuse() {
       if (state === 'defusing' || state === 'exploding' || state === 'done') return;
       outcome = 'defused';
       if (state === 'intro') { pendingEnd = 'defuse'; return; }
       state = 'defusing'; burning = false; flameOutAt = performance.now();
-      const sp = sparkPos(vis), D = o.defuseMs;
-      for (let i = 0; i < 30; i++) steam.push({x: sp.x + rnd(-10, 10) * sp.k, y: sp.y + rnd(-6, 6) * sp.k, vx: rnd(-34, 34), vy: -rnd(70, 190), r: rnd(11, 24) * Math.max(0.8, sp.k), life: 0, max: rnd(0.9, 1.7)});
-      for (let i = 0; i < 14; i++) sparks.push({x: sp.x, y: sp.y, vx: rnd(-120, 120), vy: -rnd(40, 160), life: 0, max: rnd(0.2, 0.5), r: rnd(1, 2.4)});
-      const br = svg.getBoundingClientRect(), cx = br.left + br.width / 2, cy = br.top + br.height * 0.62;
-      ring(cx, cy, '#b6ff3c', 0, 700, br.width * 0.5);
-      bw.style.filter = 'drop-shadow(0 0 44px rgba(182,255,60,.95))';
-      A(red, [{opacity: parseFloat(red.style.opacity) || 0}, {opacity: 0}], {duration: 500});
-      bw.style.transform = 'translate(-50%,-50%) scale(1)';
-      at(D * 0.5, () => {
-        A(bw, [{transform: 'translate(-50%,-50%) scale(1)', opacity: 1}, {transform: 'translate(-50%,-50%) scale(.3)', opacity: 0}], {duration: D * 0.22, easing: 'ease-in'});
-        A(cardWrap, [{opacity: 0, transform: 'translate(0,0) scale(1.2)'}, {opacity: 1, transform: 'translate(0,0) scale(1)'}], {duration: D * 0.2, easing: 'ease-out'});
-        A(inner, [{transform: 'rotateY(180deg)'}, {transform: 'rotateY(180deg)'}], {duration: 10});
-      });
-      at(D * 0.72, () => {
-        A(inner, [{transform: 'rotateY(180deg)'}, {transform: 'rotateY(0deg)'}], {duration: D * 0.26, easing: 'ease-in-out'});
-        A(cardWrap, [{opacity: 1, transform: 'translate(0,0) scale(1)'}, {opacity: 1, transform: `translate(${dx * 0.5}px,${dy * 0.5 - 50}px) scale(${((1 + s0) / 2).toFixed(2)})`, offset: 0.5}, {opacity: 1, transform: T0}], {duration: D * 0.28, easing: 'ease-in'});
-      });
-      fadeOutAndFinish(D);
+      const sp = sparkPos(vis), D = Math.max(250, o.defuseMs);
+      for (let i = 0; i < 22; i++) steam.push({x: sp.x + rnd(-10, 10) * sp.k, y: sp.y + rnd(-6, 6) * sp.k, vx: rnd(-34, 34), vy: -rnd(70, 190), r: rnd(11, 24) * Math.max(0.8, sp.k), life: 0, max: rnd(0.5, 1.0)});
+      for (let i = 0; i < 12; i++) sparks.push({x: sp.x, y: sp.y, vx: rnd(-120, 120), vy: -rnd(40, 160), life: 0, max: rnd(0.2, 0.45), r: rnd(1, 2.4)});
+      const br = svg.getBoundingClientRect();
+      ring(br.left + br.width / 2, br.top + br.height * 0.62, '#b6ff3c', 0, Math.max(500, D), br.width * 0.5);
+      bw.style.transform = 'translate(-50%,-50%) scale(1)'; bw.style.filter = 'drop-shadow(0 0 44px rgba(182,255,60,.95))';
+      A(bw, [{transform: 'translate(-50%,-50%) scale(1)', opacity: 1, filter: 'brightness(1)'}, {transform: 'translate(-50%,-50%) scale(1.28)', opacity: 0, filter: 'brightness(2.4)'}], {duration: D, easing: 'ease-out'});
+      A(red, [{opacity: parseFloat(red.style.opacity) || 0}, {opacity: 0}], {duration: D});
+      A(dim, [{opacity: 1}, {opacity: 0}], {duration: D});                 // dalsze przyciemnienie przejmuje efekt przywołania
+      if (typeof o.onDefuse === 'function') { try { o.onDefuse(); } catch (e) {} }
+      at(D + 60, () => finish(true));
     }
 
     // --- wybuch ---
