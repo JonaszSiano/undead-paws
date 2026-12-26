@@ -83,7 +83,7 @@ select{background:#2f2745;color:#fff;border:1px solid #5b46a0;padding:3px}
   <button onclick="toggleAlive(2)">Zabij / ożyw B</button>
   <button onclick="attackMe()">Zaatakuj mnie (2 tury)</button>
   <button onclick="oppShuffle()">Przeciwnik gra Tasuj (test Nie!)</button>
-  <button onclick="oppZombie()">Przeciwnik gra Zombie (test Jasnowidza)</button>
+  <button onclick="oppZombie()">Przeciwnik gra Wskrzeszenie (test Wróżki)</button>
   <label><input type="checkbox" id="autoNope"> Przeciwnik A zagrywa Nie! jeśli ma</label>
   <label><input type="checkbox" id="showHands" checked> Pokaż ręce przeciwników</label>
   <label><input type="checkbox" id="showDeck"> Pokaż kolejność talii (od wierzchu)</label>
@@ -93,25 +93,25 @@ select{background:#2f2745;color:#fff;border:1px solid #5b46a0;padding:3px}
 <script>
 // Własne nazwy kart na ekranie. Grafika = assets/cards/<img>.jpg
 const T = {
-  attack:     {n:'Atak x2',            cnt:2},
-  attackdead: {n:'Atak Umarłych',      cnt:3},
-  cat1:       {n:'Kot Dyniowy',        cnt:4, img:'cat'},
-  cat2:       {n:'Kot Rozdarty',       cnt:4, img:'cat'},
-  cat3:       {n:'Kot Elektryk',       cnt:4, img:'cat'},
-  cat4:       {n:'Kot Wampir',         cnt:4, img:'cat'},
-  clair:      {n:'Jasnowidz',          cnt:2, any:1},
-  clone:      {n:'Sobowtór',           cnt:3},
-  dig:        {n:'Głębszy Dobór',      cnt:4},
-  explode:    {n:'Kot-Bomba',          cnt:4},
-  favor:      {n:'Przysługa',          cnt:3},
-  feed:       {n:'Nakarm Umarłego',    cnt:2, any:1},
-  grave:      {n:'Rabuś Grobów',       cnt:1},
+  attack:     {n:'Natarcie x2',            cnt:2},
+  attackdead: {n:'Fala Upiorów',      cnt:3},
+  cat1:       {n:'Kot Latarnik',        cnt:4, img:'cat'},
+  cat2:       {n:'Kot Pręgus',       cnt:4, img:'cat'},
+  cat3:       {n:'Kot Iskra',       cnt:4, img:'cat'},
+  cat4:       {n:'Kot Mrok',         cnt:4, img:'cat'},
+  clair:      {n:'Wróżka',          cnt:2, any:1},
+  clone:      {n:'Odbicie',           cnt:3},
+  dig:        {n:'Szperacz',      cnt:4},
+  explode:    {n:'Lont',          cnt:4},
+  favor:      {n:'Datek',          cnt:3},
+  feed:       {n:'Ofiara dla Duchów',    cnt:2, any:1},
+  grave:      {n:'Kopacz Mogił',       cnt:1},
   nope:       {n:'Veto!',              cnt:5, any:1},
-  see:        {n:'Zerknięcie x3',      cnt:4},
-  shufflenow: {n:'Tasuj TERAZ',        cnt:2, any:1},
+  see:        {n:'Wizja x3',      cnt:4},
+  shufflenow: {n:'Wir',        cnt:2, any:1},
   skip:       {n:'Pas',                cnt:3},
-  superskip:  {n:'Super Pas',          cnt:2},
-  zombie:     {n:'Zombie-Kot',         cnt:5}
+  superskip:  {n:'Ucieczka',          cnt:2},
+  zombie:     {n:'Wskrzeszenie',         cnt:5}
 };
 const isCat = t => t.startsWith('cat');
 const img = t => 'assets/cards/' + (T[t].img || t) + '.jpg';
@@ -133,7 +133,7 @@ function setup(){
   for (const t in T) { if (t==='explode') continue; if (isCat(t) && t!=='cat1') continue; you.hand.push(take(t)); }
   for (let i=0;i<7;i++){ const k=deck.findIndex(c=>c.t!=='explode'); P[1].hand.push(deck.splice(k,1)[0]); }
   $('#log').innerHTML=''; $('#bar').textContent='';
-  log('Start: masz po jednej karcie każdego typu (bez Kota-Bomby). Przeciwnik A ma 7 losowych. B jest martwy.');
+  log('Start: masz po jednej karcie każdego typu (bez Lontu). Przeciwnik A ma 7 losowych. B jest martwy.');
   render();
 }
 
@@ -230,10 +230,10 @@ async function drawOne(){
   else { you.hand.push(c); log('Dobrałeś: '+name(c)); }
 }
 async function handleExplode(c){
-  log('Dobrałeś Kota-Bombę!');
+  log('Dobrałeś Lont!');
   const z=you.hand.find(x=>x.t==='zombie');
   if (z){
-    const yes=await ask('Dobrałeś Kota-Bombę! Zagrać Zombie-Kota, żeby przeżyć?',[{label:'Tak',value:true},{label:'Nie, ginę',value:false}]);
+    const yes=await ask('Dobrałeś Lont! Zagrać Wskrzeszenie, żeby przeżyć?',[{label:'Tak',value:true},{label:'Nie, ginę',value:false}]);
     if (yes){ await playZombie(z,c); return; }
   }
   kill(you); discard.push(c); log('<b>Zginąłeś.</b>');
@@ -252,11 +252,11 @@ async function playZombie(z,c){
   const kittens=[c];
   if (revived){ let k=discard.findIndex(x=>x.t==='explode'); kittens.push(k>=0?discard.splice(k,1)[0]:mk('explode')); }
   for (let i=0;i<kittens.length;i++){
-    const pos=await askNumber((i===0?'Gdzie schować swojego Kota-Bombę?':'Gdzie schować Kota-Bombę ożywionego gracza?')+'\nPozycja od wierzchu (1 = następna karta, '+(deck.length+1)+' = spód).', deck.length+1);
+    const pos=await askNumber((i===0?'Gdzie schować swojego Lont?':'Gdzie schować Lont ożywionego gracza?')+'\nPozycja od wierzchu (1 = następna karta, '+(deck.length+1)+' = spód).', deck.length+1);
     deck.splice(pos-1,0,kittens[i]); hidden.push(kittens[i]);
   }
   lastHidden=hidden;
-  log('Zombie-Kot zagrany, ukryto '+hidden.length+' Kot(y)-Bomby w talii.');
+  log('Wskrzeszenie zagrany, ukryto '+hidden.length+' Lont(y) w talii.');
 }
 
 // ---------- okno Veto ----------
@@ -296,7 +296,7 @@ async function pickOpp(needCards){
 }
 function precheck(type){
   if (type==='attackdead'||type==='feed'||type==='grave') if(!deadCount()) return 'Nie ma martwych graczy.';
-  if (type==='clair' && !lastHidden.length) return 'Nikt teraz nie chował Kota-Bomby (użyj przycisku symulacji w panelu).';
+  if (type==='clair' && !lastHidden.length) return 'Nikt teraz nie chował Lontu (użyj przycisku symulacji w panelu).';
   return null;
 }
 async function playSelected(){
@@ -313,12 +313,12 @@ async function playSelected(){
   if (cards.length===1){
     const c=cards[0]; let type=c.t, eff=null;
     if (type==='nope'){ log('Nie ma czego blokować.'); render(); return; }
-    if (type==='zombie'){ log('Zombie-Kota zagrywasz tylko zamiast wybuchu (po dobraniu Kota-Bomby).'); render(); return; }
-    if (type==='explode'){ log('Kota-Bomby nie da się zagrać.'); render(); return; }
+    if (type==='zombie'){ log('Wskrzeszenie zagrywasz tylko zamiast wybuchu (po dobraniu Lontu).'); render(); return; }
+    if (type==='explode'){ log('Lontu nie da się zagrać.'); render(); return; }
     if (isCat(type)){ log('Kot sam nic nie robi. Zaznacz parę lub trójkę.'); render(); return; }
     if (type==='clone'){
       const top=discard[discard.length-1]; const base=top&&(top.eff||top.t);
-      if (!base||invalidClone.has(base)){ log('Sobowtór nie ma na kim się wzorować (potrzebna karta pod spodem, nie Sobowtór/Veto/Zombie/kot).'); render(); return; }
+      if (!base||invalidClone.has(base)){ log('Odbicie nie ma na kim się wzorować (potrzebna karta pod spodem, nie Odbicie/Veto/Zombie/kot).'); render(); return; }
       eff=base; type=base;
     }
     const msg=precheck(type); if(msg){ log(msg); render(); return; }
@@ -329,7 +329,7 @@ async function playSelected(){
   }
   // kombo
   const non=cards.filter(c=>c.t!=='clone');
-  if (!non.length || new Set(non.map(c=>c.t)).size>1 || non[0].t==='explode'){ log('Kombo: wszystkie karty muszą mieć ten sam tytuł (Sobowtór pasuje do każdej).'); render(); return; }
+  if (!non.length || new Set(non.map(c=>c.t)).size>1 || non[0].t==='explode'){ log('Kombo: wszystkie karty muszą mieć ten sam tytuł (Odbicie pasuje do każdej).'); render(); return; }
   if (non.length<cards.length && cards.some(c=>c.t==='clone') && non.length===0){ render(); return; }
   const n=cards.length, t=non[0].t;
   cards.forEach(c=>{ you.hand.splice(you.hand.indexOf(c),1); discard.push(c); });
@@ -368,7 +368,7 @@ async function effect(type){
       shuffle(deck); log('Talia przetasowana ('+moved+' kart wróciło).'); break; }
     case 'clair': {
       const pos=lastHidden.map(c=>deck.indexOf(c)+1).filter(x=>x>0);
-      await info('Kot(y)-Bomby leżą na pozycjach od wierzchu: '+pos.join(', ')); lastHidden=[]; break; }
+      await info('Lont(y) leżą na pozycjach od wierzchu: '+pos.join(', ')); lastHidden=[]; break; }
     case 'dig': {
       if (!deck.length){ log('Talia pusta.'); finishTurn(); break; }
       const c1=deck.shift();
@@ -398,7 +398,7 @@ function oppShuffle(){ if(pending) return; log('Przeciwnik A zagrywa Tasuj.'); q
 function oppZombie(){
   const dead=P.filter(p=>p!==you&&!p.alive)[0]; const k=[mk('explode')]; if(dead){ dead.alive=true; log(dead.n+' ożył (Zombie przeciwnika).'); k.push(mk('explode')); }
   k.forEach(c=>deck.splice(Math.floor(Math.random()*(deck.length+1)),0,c)); lastHidden=k;
-  log('Przeciwnik A zagrał Zombie-Kota i schował '+k.length+' Kot(y)-Bomby. Możesz zagrać Jasnowidza.'); render();
+  log('Przeciwnik A zagrał Wskrzeszenie i schował '+k.length+' Lont(y). Możesz zagrać Wróżkę.'); render();
 }
 buildSpawn(); setup(); initServer();
 </script>

@@ -2,70 +2,10 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8">
-<title>Undead Paws - stół</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<style>
-body{margin:0;background:#15121c;color:#e8e4f0;font-family:Segoe UI,Arial,sans-serif;text-align:center;padding:20px}
-h1{font-size:22px;margin:0 0 10px}
-img.qr{background:#fff;border-radius:8px;width:240px;height:240px}
-.row{max-width:460px;margin:8px auto;padding:10px 14px;background:#241e33;border-radius:8px;display:flex;justify-content:space-between;font-size:18px}
-.row.cur{outline:2px solid #ffd166}
-.row.dead{opacity:.5;text-decoration:line-through}
-.ok{color:#7be495}.bad{color:#ff6b6b}.dim{color:#9b93b3}
-a{color:#b8a9e6}
-#disc{width:110px;height:154px;margin:10px auto;border-radius:8px;overflow:hidden;border:2px solid #7a6aa8;background:#3b3157}
-#disc img{width:100%;height:100%;object-fit:cover}
-#log{max-width:460px;margin:10px auto;text-align:left;font-size:13px;color:#bdb5d1;background:#120f19;padding:8px;border-radius:8px;max-height:200px;overflow:auto}
-</style>
+<meta http-equiv="refresh" content="0; url=/tv.html">
+<title>Undead Paws</title>
 </head>
-<body>
-<h1>Undead Paws</h1>
-<div id="lobbyView">
-  <div class="dim">Zeskanuj kod telefonem, wpisz nazwę i kliknij Ready.</div>
-  <p><img class="qr" id="qr" alt="QR"></p>
-  <div id="url" class="dim"></div>
-  <div id="rows"></div>
-</div>
-<div id="tableView" style="display:none">
-  <div id="state" style="font-size:18px;margin-bottom:6px"></div>
-  <div id="disc"></div>
-  <div id="prow"></div>
-  <div id="log"></div>
-</div>
-<div class="dim" id="conn" style="margin-top:14px">łączenie…</div>
-<script>
-const $ = id => document.getElementById(id);
-const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-$('qr').src = '/qr?t=' + Date.now();
-$('url').innerHTML = 'lub wejdź na: <a href="/play.html">' + location.origin + '/play.html</a>';
-// ping co 4-6 min (losowo), dopóki strona jest otwarta
-(function keepAlive(){ setTimeout(() => { fetch('/api/ping').catch(()=>{}); keepAlive(); }, (4 + Math.random() * 2) * 60000); })();
-
-function drawLobby(p){
-  $('rows').innerHTML = Object.keys(p).map((s, i) => {
-    const d = p[s];
-    if (!d) return `<div class="row"><span class="dim">Miejsce ${i + 1}</span><span class="dim">wolne</span></div>`;
-    const st = !d.online ? '<span class="bad">offline</span>' : d.ready ? '<span class="ok">READY</span>' : '<span class="dim">nie gotowy</span>';
-    return `<div class="row"><span><b>${esc(d.name)}</b></span>${st}</div>`;
-  }).join('');
-}
-function drawTable(t){
-  $('lobbyView').style.display = 'none'; $('tableView').style.display = 'block';
-  $('state').innerHTML = t.over ? `<b class="ok">Koniec gry! Wygrywa ${esc(t.winner)}</b>` : `Tura: <b>${esc(t.cur)}</b>` + (t.turnsLeft > 1 ? ` (x${t.turnsLeft})` : '') +
-    (t.pending ? `<br><span style="color:#ffd166">${esc(t.pending.by)}: ${esc(t.pending.label)} ${t.pending.active ? '' : '(ZABLOKOWANA)'}</span>` : '') +
-    (t.waitingOn ? `<br><span class="dim">Czekamy na: ${esc(t.waitingOn)}</span>` : '');
-  $('disc').innerHTML = t.discardTop ? `<img src="/assets/cards/${t.discardTop.img}.jpg" alt="">` : '';
-  $('prow').innerHTML = t.players.map(p => `<div class="row ${p.cur ? 'cur' : ''} ${p.alive ? '' : 'dead'}"><span>${esc(p.name)}</span><span>${p.count} kart</span></div>`).join('') +
-    `<div class="dim">Talia: ${t.deckCount} · odrzucone: ${t.discardCount}</div>`;
-  $('log').innerHTML = t.log.slice(-12).map(esc).join('<br>');
-  $('log').scrollTop = $('log').scrollHeight;
-}
-const es = new EventSource('/lobby-events');
-es.onopen = () => { $('conn').textContent = 'na żywo'; $('conn').className = 'ok'; };
-es.onerror = () => { $('conn').textContent = 'brak połączenia, ponawiam…'; $('conn').className = 'bad'; };
-es.addEventListener('presence', e => drawLobby(JSON.parse(e.data)));
-es.addEventListener('table', e => drawTable(JSON.parse(e.data)));
-es.addEventListener('ended', () => { $('lobbyView').style.display = 'block'; $('tableView').style.display = 'none'; });
-</script>
+<body style="background:#15121c;color:#e8e4f0;font-family:Arial">
+Przekierowanie na <a href="/tv.html" style="color:#b8a9e6">ekran stołu</a>…
 </body>
 </html>

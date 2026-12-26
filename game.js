@@ -2,32 +2,32 @@
 // Undead Paws - logika gry po stronie serwera (2-5 graczy). Własne nazwy kart.
 
 const T = {
-  attack:     {n: 'Atak x2',         cnt: 2},
-  attackdead: {n: 'Atak Umarłych',   cnt: 3},
-  cat1:       {n: 'Kot Dyniowy',     cnt: 4, img: 'cat'},
-  cat2:       {n: 'Kot Rozdarty',    cnt: 4, img: 'cat'},
-  cat3:       {n: 'Kot Elektryk',    cnt: 4, img: 'cat'},
-  cat4:       {n: 'Kot Wampir',      cnt: 4, img: 'cat'},
-  clair:      {n: 'Jasnowidz',       cnt: 2, any: 1},
-  clone:      {n: 'Sobowtór',        cnt: 3},
-  dig:        {n: 'Głębszy Dobór',   cnt: 4},
-  explode:    {n: 'Kot-Bomba',       cnt: 4},
-  favor:      {n: 'Przysługa',       cnt: 3},
-  feed:       {n: 'Nakarm Umarłego', cnt: 2, any: 1},
-  grave:      {n: 'Rabuś Grobów',    cnt: 1},
+  attack:     {n: 'Natarcie x2',         cnt: 2},
+  attackdead: {n: 'Fala Upiorów',   cnt: 3},
+  cat1:       {n: 'Kot Latarnik',     cnt: 4, img: 'cat'},
+  cat2:       {n: 'Kot Pręgus',    cnt: 4, img: 'cat'},
+  cat3:       {n: 'Kot Iskra',    cnt: 4, img: 'cat'},
+  cat4:       {n: 'Kot Mrok',      cnt: 4, img: 'cat'},
+  clair:      {n: 'Wróżka',       cnt: 2, any: 1},
+  clone:      {n: 'Odbicie',        cnt: 3},
+  dig:        {n: 'Szperacz',   cnt: 4},
+  explode:    {n: 'Lont',       cnt: 4},
+  favor:      {n: 'Datek',       cnt: 3},
+  feed:       {n: 'Ofiara dla Duchów', cnt: 2, any: 1},
+  grave:      {n: 'Kopacz Mogił',    cnt: 1},
   nope:       {n: 'Veto!',           cnt: 5, any: 1},
-  see:        {n: 'Zerknięcie x3',   cnt: 4},
-  shufflenow: {n: 'Tasuj TERAZ',     cnt: 2, any: 1},
+  see:        {n: 'Wizja x3',   cnt: 4},
+  shufflenow: {n: 'Wir',     cnt: 2, any: 1},
   skip:       {n: 'Pas',             cnt: 3},
-  superskip:  {n: 'Super Pas',       cnt: 2},
-  zombie:     {n: 'Zombie-Kot',      cnt: 5}
+  superskip:  {n: 'Ucieczka',       cnt: 2},
+  zombie:     {n: 'Wskrzeszenie',      cnt: 5}
 };
 const isCat = t => t.startsWith('cat');
 const imgOf = t => T[t].img || t;
 const INVALID_CLONE = new Set(['clone', 'nope', 'zombie', 'explode', 'cat1', 'cat2', 'cat3', 'cat4']);
 const WINDOW_MS = 5000;       // okno na Veto
 const PROMPT_MS = 90000;      // limit czasu na decyzję
-const START_CARDS = 5;        // + 1 Zombie-Kot
+const START_CARDS = 5;        // + 1 Wskrzeszenie
 
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
@@ -35,12 +35,13 @@ function createGame(entries, onChange) {
   let uid = 0;
   const mk = t => ({id: ++uid, t});
   const g = {players: [], deck: [], discard: [], cur: 0, turnsLeft: 1, pending: null, prompt: null,
-             log: [], lastHidden: [], over: false, winner: null, promptSeq: 0};
+             log: [], lastHidden: [], over: false, winner: null, promptSeq: 0, playSeq: 0, lastPlay: null};
   const log = m => { g.log.push(m); if (g.log.length > 60) g.log.shift(); };
   const changed = () => { if (onChange) onChange(); };
   const err = error => ({ok: false, error});
   const OK = {ok: true};
   const cn = c => T[c.t].n;
+  const setLast = (by, t, n, kind) => { g.lastPlay = {seq: ++g.playSeq, by: by.name, t, img: imgOf(t), n, kind: kind || 'play'}; };
   const living = () => g.players.filter(p => p.alive);
   const dead = () => g.players.filter(p => !p.alive);
   const pickRandom = arr => arr.splice(Math.floor(Math.random() * arr.length), 1)[0];
@@ -112,16 +113,17 @@ function createGame(entries, onChange) {
     checkWinner();
   }
   async function handleExplode(p, c) {
-    log(`${p.name} dobrał Kota-Bombę!`);
+    log(`${p.name} dobrał Lont!`);
+    setLast(p, 'explode', 'Lont!', 'boom');
     const z = p.hand.find(x => x.t === 'zombie');
     if (z) {
-      const yes = await ask(p, 'Dobrałeś Kota-Bombę! Zagrać Zombie-Kota, żeby przeżyć?', [{label: 'Tak', value: true}, {label: 'Nie, ginę', value: false}]);
+      const yes = await ask(p, 'Dobrałeś Lont! Zagrać Wskrzeszenie, żeby przeżyć?', [{label: 'Tak', value: true}, {label: 'Nie, ginę', value: false}]);
       if (yes) { await playZombie(p, z, c); return; }
     }
     die(p, c);
   }
   async function playZombie(p, z, c) {
-    p.hand.splice(p.hand.indexOf(z), 1); g.discard.push(z);
+    p.hand.splice(p.hand.indexOf(z), 1); g.discard.push(z); setLast(p, 'zombie', 'Wskrzeszenie', 'save');
     const d = dead();
     let revived = null;
     if (d.length) {
@@ -133,12 +135,12 @@ function createGame(entries, onChange) {
     if (revived) { const k = g.discard.findIndex(x => x.t === 'explode'); kittens.push(k >= 0 ? g.discard.splice(k, 1)[0] : mk('explode')); }
     const hidden = [];
     for (let i = 0; i < kittens.length; i++) {
-      const pos = await askNumber(p, (i === 0 ? 'Gdzie schować swojego Kota-Bombę?' : `Gdzie schować Kota-Bombę gracza ${revived.name}?`) +
+      const pos = await askNumber(p, (i === 0 ? 'Gdzie schować swojego Lont?' : `Gdzie schować Lont gracza ${revived.name}?`) +
         ` Pozycja od wierzchu (1 = następna karta, ${g.deck.length + 1} = spód).`, 1, g.deck.length + 1);
       g.deck.splice(pos - 1, 0, kittens[i]); hidden.push(kittens[i]);
     }
     g.lastHidden = hidden;
-    log(`${p.name} zagrał Zombie-Kota i schował ${hidden.length} Kot(y)-Bomby w talii.`);
+    log(`${p.name} zagrał Wskrzeszenie i schował ${hidden.length} Lont(y) w talii.`);
   }
   async function drawOne(p) {
     if (!g.deck.length) { log('Talia jest pusta.'); return; }
@@ -163,7 +165,7 @@ function createGame(entries, onChange) {
   }
   function playNope(p, card) {
     p.hand.splice(p.hand.indexOf(card), 1); g.discard.push(card);
-    g.pending.nopes++; log(`${p.name} zagrywa Veto!`); schedule(); changed();
+    g.pending.nopes++; setLast(p, 'nope', 'Veto!', 'nope'); log(`${p.name} zagrywa Veto!`); schedule(); changed();
   }
 
   // ---------- efekty ----------
@@ -191,10 +193,10 @@ function createGame(entries, onChange) {
       case 'grave': {
         let n = 0;
         dead().filter(x => x.hand.length).forEach(x => { g.deck.push(pickRandom(x.hand)); n++; });
-        shuffle(g.deck); log(`Rabuś Grobów: ${n} kart wróciło do talii, talia przetasowana.`); break; }
+        shuffle(g.deck); log(`Kopacz Mogił: ${n} kart wróciło do talii, talia przetasowana.`); break; }
       case 'clair': {
         const pos = g.lastHidden.map(c => g.deck.indexOf(c) + 1).filter(x => x > 0);
-        await info(p, 'Kot(y)-Bomby leżą na pozycjach od wierzchu: ' + (pos.join(', ') || 'brak'));
+        await info(p, 'Lont(y) leżą na pozycjach od wierzchu: ' + (pos.join(', ') || 'brak'));
         g.lastHidden = []; break; }
       case 'dig': {
         if (!g.deck.length) { log('Talia pusta.'); finishTurn(); break; }
@@ -216,7 +218,7 @@ function createGame(entries, onChange) {
   }
   function precheck(type) {
     if ((type === 'attackdead' || type === 'feed' || type === 'grave') && !dead().length) return 'Nie ma martwych graczy.';
-    if (type === 'clair' && !g.lastHidden.length) return 'Nikt teraz nie chował Kota-Bomby.';
+    if (type === 'clair' && !g.lastHidden.length) return 'Nikt teraz nie chował Lontu.';
     return null;
   }
 
@@ -238,18 +240,19 @@ function createGame(entries, onChange) {
     if (cards.length === 1) {
       const c = cards[0]; let type = c.t, eff = null;
       if (type === 'nope') return err('Nie ma czego blokować.');
-      if (type === 'zombie') return err('Zombie-Kota zagrywasz tylko zamiast wybuchu, po dobraniu Kota-Bomby.');
-      if (type === 'explode') return err('Kota-Bomby nie da się zagrać.');
+      if (type === 'zombie') return err('Wskrzeszenie zagrywasz tylko zamiast wybuchu, po dobraniu Lontu.');
+      if (type === 'explode') return err('Lontu nie da się zagrać.');
       if (isCat(type)) return err('Kot sam nic nie robi. Zaznacz parę lub trójkę takich samych.');
       if (type === 'clone') {
-        if (!isTurn) return err('Sobowtóra zagrywasz tylko w swojej turze.');
+        if (!isTurn) return err('Odbicie zagrywasz tylko w swojej turze.');
         const top = g.discard[g.discard.length - 1]; const base = top && (top.eff || top.t);
-        if (!base || INVALID_CLONE.has(base)) return err('Sobowtór nie ma na kim się wzorować.');
+        if (!base || INVALID_CLONE.has(base)) return err('Odbicie nie ma na kim się wzorować.');
         eff = base; type = base;
       } else if (!T[type].any && !isTurn) return err('To nie Twoja tura.');
       if (!p.alive && !T[type].any) return err('Martwy gracz może zagrywać tylko karty „w dowolnym momencie”.');
       const msg = precheck(type); if (msg) return err(msg);
       p.hand.splice(p.hand.indexOf(c), 1); if (eff) c.eff = eff; g.discard.push(c);
+      setLast(p, c.t, eff ? `Odbicie (jako ${T[eff].n})` : cn(c));
       log(`${p.name} zagrywa: ${cn(c)}` + (eff ? ` (jako ${T[eff].n})` : ''));
       queue(T[type].n, p, () => effect(type, p)); changed();
       return OK;
@@ -258,9 +261,10 @@ function createGame(entries, onChange) {
     if (!isTurn) return err('Kombo zagrywasz tylko w swojej turze.');
     if (cards.length > 3) return err('Maksymalnie 3 karty.');
     const non = cards.filter(c => c.t !== 'clone');
-    if (!non.length || new Set(non.map(c => c.t)).size > 1 || non[0].t === 'explode') return err('Kombo: wszystkie karty muszą mieć ten sam tytuł (Sobowtór pasuje do każdej).');
+    if (!non.length || new Set(non.map(c => c.t)).size > 1 || non[0].t === 'explode') return err('Kombo: wszystkie karty muszą mieć ten sam tytuł (Odbicie pasuje do każdej).');
     const n = cards.length, t = non[0].t;
     cards.forEach(c => { p.hand.splice(p.hand.indexOf(c), 1); g.discard.push(c); });
+    setLast(p, t, `Kombo ${n}x ${T[t].n}`, 'combo');
     log(`${p.name} zagrywa kombo ${n}x ${T[t].n}`);
     queue(`kombo ${n}x ${T[t].n}`, p, async () => {
       const tgt = await pickOpp(p, true, n === 2 ? 'Od kogo ukraść losową kartę?' : 'Od kogo chcesz wziąć nazwaną kartę?'); if (!tgt) return;
@@ -306,7 +310,7 @@ function createGame(entries, onChange) {
       players: g.players.map((p, i) => ({name: p.name, count: p.hand.length, alive: p.alive, cur: i === g.cur && !g.over})),
       deckCount: g.deck.length, discardCount: g.discard.length,
       discardTop: top ? {n: top.eff ? `${cn(top)} (jako ${T[top.eff].n})` : cn(top), img: imgOf(top.t)} : null,
-      cur: cur.name, turnsLeft: g.turnsLeft, yourTurn: !!me && me === cur && me.alive && !g.over,
+      lastPlay: g.lastPlay, cur: cur.name, turnsLeft: g.turnsLeft, yourTurn: !!me && me === cur && me.alive && !g.over,
       pending: g.pending ? {label: g.pending.label, by: g.pending.by, nopes: g.pending.nopes, active: g.pending.nopes % 2 === 0, msLeft: Math.max(0, g.pending.endsAt - Date.now())} : null,
       prompt: g.prompt && me && g.prompt.slot === me.slot ? g.prompt.data : null,
       waitingOn: g.prompt ? g.players.find(p => p.slot === g.prompt.slot).name : null,

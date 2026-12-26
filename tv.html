@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Undead Paws - ekran stołu</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--u:1vw}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#120f1c;color:#eee9f7;font-family:Segoe UI,Arial,sans-serif;cursor:none}
+.ok{color:#7be495}.bad{color:#ff6b6b}.dim{color:#9b93b3}.gold{color:#ffd166}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+.hide{display:none!important}
+
+/* ---------- lobby ---------- */
+#lobby{flex:1;display:flex;align-items:center;justify-content:center;gap:calc(var(--u)*6);padding:calc(var(--u)*3)}
+#lobby h1{font-size:calc(var(--u)*5);margin:0 0 calc(var(--u)*1)}
+#lobby .sub{font-size:calc(var(--u)*1.8);color:#b8a9e6;margin-bottom:calc(var(--u)*2)}
+#qrbox{background:#fff;padding:calc(var(--u)*1);border-radius:calc(var(--u)*1)}
+#qrbox img{display:block;width:calc(var(--u)*22);height:calc(var(--u)*22)}
+#slots{min-width:calc(var(--u)*34)}
+.slot{display:flex;justify-content:space-between;align-items:center;margin:calc(var(--u)*.7) 0;padding:calc(var(--u)*1) calc(var(--u)*1.6);background:#241e33;border-radius:calc(var(--u)*1);font-size:calc(var(--u)*2.4)}
+#url{margin-top:calc(var(--u)*1.5);font-size:calc(var(--u)*1.5);color:#9b93b3}
+#hint{margin-top:calc(var(--u)*1.5);font-size:calc(var(--u)*1.7);color:#b8a9e6}
+
+/* ---------- gra ---------- */
+#game{flex:1;display:flex;flex-direction:column;padding:calc(var(--u)*1.5) calc(var(--u)*2)}
+#players{display:flex;gap:calc(var(--u)*1.2);justify-content:center;flex-wrap:wrap}
+.pl{min-width:calc(var(--u)*14);padding:calc(var(--u)*.8) calc(var(--u)*1.4);background:#241e33;border-radius:calc(var(--u)*1);text-align:center;border:calc(var(--u)*.25) solid transparent;transition:.25s}
+.pl .nm{font-size:calc(var(--u)*2.2);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(var(--u)*18)}
+.pl .ct{font-size:calc(var(--u)*1.6);color:#b8a9e6}
+.pl.cur{border-color:#ffd166;box-shadow:0 0 calc(var(--u)*2) #ffd16688;transform:scale(1.08)}
+.pl.dead{opacity:.4}
+.pl.dead .nm{text-decoration:line-through}
+.backs{display:flex;justify-content:center;margin-top:calc(var(--u)*.4);height:calc(var(--u)*3.2)}
+.backs img{height:100%;margin-left:calc(var(--u)*-1.2);border-radius:calc(var(--u)*.3)}
+.backs img:first-child{margin-left:0}
+
+#center{flex:1;display:flex;align-items:center;justify-content:center;gap:calc(var(--u)*5);position:relative}
+.pile{text-align:center;font-size:calc(var(--u)*1.7);color:#b8a9e6}
+.pile .c{width:calc(var(--u)*11);aspect-ratio:5/7;border-radius:calc(var(--u)*.8);overflow:hidden;background:#3b3157;border:calc(var(--u)*.2) solid #7a6aa8;margin:0 auto calc(var(--u)*.6)}
+.pile .c img{width:100%;height:100%;object-fit:cover;display:block}
+#played{width:calc(var(--u)*19);text-align:center}
+#played .c{width:100%;aspect-ratio:5/7;border-radius:calc(var(--u)*1);overflow:hidden;border:calc(var(--u)*.35) solid #ffd166;background:#3b3157;box-shadow:0 0 calc(var(--u)*3) #0009}
+#played .c img{width:100%;height:100%;object-fit:cover;display:block}
+#played .by{font-size:calc(var(--u)*2);margin-top:calc(var(--u)*.8)}
+#played .nm{font-size:calc(var(--u)*2.6);font-weight:700}
+#played.boom .c{border-color:#ff4d4d;box-shadow:0 0 calc(var(--u)*5) #ff4d4dcc}
+#played.nope .c{border-color:#ff6b6b}
+#played.save .c{border-color:#7be495;box-shadow:0 0 calc(var(--u)*4) #7be495aa}
+@keyframes pop{0%{transform:scale(.3) rotate(-8deg);opacity:0}60%{transform:scale(1.12) rotate(2deg);opacity:1}100%{transform:scale(1) rotate(0)}}
+#played.anim{animation:pop .5s ease-out}
+#played.empty{visibility:hidden}
+
+#banner{text-align:center;font-size:calc(var(--u)*3);font-weight:700;min-height:calc(var(--u)*4)}
+#sub{text-align:center;font-size:calc(var(--u)*1.8);color:#b8a9e6;min-height:calc(var(--u)*2.4)}
+#pend{margin:calc(var(--u)*.8) auto 0;width:calc(var(--u)*60);padding:calc(var(--u)*1) calc(var(--u)*1.6);background:#4a3b12;border-radius:calc(var(--u)*1);font-size:calc(var(--u)*2);text-align:center}
+#pend .bar{height:calc(var(--u)*.8);background:#00000055;border-radius:99px;margin-top:calc(var(--u)*.7);overflow:hidden}
+#pend .bar i{display:block;height:100%;background:#ffd166;width:100%}
+#pend.blocked{background:#4a1b22}
+#pend.blocked .bar i{background:#ff6b6b}
+#log{margin-top:calc(var(--u)*1);font-size:calc(var(--u)*1.5);color:#bdb5d1;text-align:center;line-height:1.5;min-height:calc(var(--u)*7)}
+#log div:last-child{color:#fff}
+
+#over{position:fixed;inset:0;background:#000d;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9}
+#over h1{font-size:calc(var(--u)*7);margin:0;color:#7be495}
+#over p{font-size:calc(var(--u)*2.4);color:#b8a9e6}
+#conn{position:fixed;right:calc(var(--u)*1);bottom:calc(var(--u)*.6);font-size:calc(var(--u)*1.1)}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="lobby">
+    <div>
+      <h1>Undead Paws</h1>
+      <div class="sub">Zeskanuj kod telefonem i dołącz do stołu</div>
+      <div id="qrbox"><img id="qr" alt="QR"></div>
+      <div id="url"></div>
+    </div>
+    <div id="slots"></div>
+  </div>
+
+  <div id="game" class="hide">
+    <div id="players"></div>
+    <div id="center">
+      <div class="pile"><div class="c"><img src="/assets/placeholders/back.svg" alt=""></div><div>Talia: <b id="deckN">0</b></div></div>
+      <div id="played" class="empty"><div class="c"><img id="pimg" alt=""></div><div class="by" id="pby"></div><div class="nm" id="pnm"></div></div>
+      <div class="pile"><div class="c" id="dimgbox"></div><div>Odrzucone: <b id="discN">0</b></div></div>
+    </div>
+    <div id="banner"></div>
+    <div id="sub"></div>
+    <div id="pend" class="hide"><div id="ptxt"></div><div class="bar"><i id="pbar"></i></div></div>
+    <div id="log"></div>
+  </div>
+</div>
+<div id="over" class="hide"><h1 id="winner"></h1><p>Gra zakończona. Zagrajcie jeszcze raz z telefonów (Zakończ grę, potem Start gry).</p></div>
+<div id="conn" class="dim"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+$('qr').src = '/qr?t=' + Date.now();
+$('url').textContent = 'lub wejdź na ' + location.origin + '/play.html';
+// ping co 4-6 min (losowo), dopóki ekran jest otwarty
+(function keepAlive(){ setTimeout(() => { fetch('/api/ping').catch(()=>{}); keepAlive(); }, (4 + Math.random() * 2) * 60000); })();
+
+let lastSeq = -1, pendTimer = null, state = null;
+
+function drawLobby(p){
+  $('slots').innerHTML = Object.keys(p).map((s, i) => {
+    const d = p[s];
+    if (!d) return `<div class="slot"><span class="dim">Miejsce ${i + 1}</span><span class="dim">wolne</span></div>`;
+    const st = !d.online ? '<span class="bad">offline</span>' : d.ready ? '<span class="ok">READY</span>' : '<span class="dim">nie gotowy</span>';
+    return `<div class="slot"><b>${esc(d.name)}</b>${st}</div>`;
+  }).join('') + '<div id="hint">Gdy wszyscy mają Ready, ktoś klika „Start gry” na telefonie.</div>';
+}
+function backs(n){ const k = Math.min(n, 8); return '<img src="/assets/placeholders/back.svg" alt="">'.repeat(k); }
+
+function drawTable(t){
+  state = t;
+  $('lobby').classList.add('hide'); $('game').classList.remove('hide');
+  $('players').innerHTML = t.players.map(p => `<div class="pl ${p.cur ? 'cur' : ''} ${p.alive ? '' : 'dead'}"><div class="nm">${esc(p.name)}</div><div class="ct">${p.alive ? p.count + ' kart' : 'martwy'}</div><div class="backs">${p.alive ? backs(p.count) : ''}</div></div>`).join('');
+  $('deckN').textContent = t.deckCount; $('discN').textContent = t.discardCount;
+  $('dimgbox').innerHTML = t.discardTop ? `<img src="/assets/cards/${t.discardTop.img}.jpg" alt="">` : '';
+
+  const lp = t.lastPlay, pl = $('played');
+  if (lp) {
+    pl.className = lp.kind || 'play';
+    $('pimg').src = `/assets/cards/${lp.img}.jpg`;
+    $('pby').textContent = lp.by; $('pnm').textContent = lp.n;
+    if (lp.seq !== lastSeq) { lastSeq = lp.seq; pl.classList.remove('anim'); void pl.offsetWidth; pl.classList.add('anim'); }
+  } else pl.className = 'empty';
+
+  $('banner').innerHTML = t.over ? '' : `Tura: <span class="gold">${esc(t.cur)}</span>` + (t.turnsLeft > 1 ? ` <span class="bad">(x${t.turnsLeft})</span>` : '');
+  $('sub').innerHTML = t.waitingOn ? `${esc(t.waitingOn)} podejmuje decyzję…` : '';
+  $('log').innerHTML = t.log.slice(-5).map(l => `<div>${esc(l)}</div>`).join('');
+
+  clearInterval(pendTimer);
+  const pe = $('pend');
+  if (t.pending) {
+    pe.classList.remove('hide'); pe.classList.toggle('blocked', !t.pending.active);
+    const t0 = Date.now(), ms0 = t.pending.msLeft, total = 5000;
+    const upd = () => { const left = Math.max(0, ms0 - (Date.now() - t0));
+      $('ptxt').innerHTML = `${esc(t.pending.by)}: <b>${esc(t.pending.label)}</b> ${t.pending.active ? '' : '<b class="bad">- ZABLOKOWANA</b>'}`;
+      $('pbar').style.width = Math.min(100, left / total * 100) + '%'; };
+    upd(); pendTimer = setInterval(upd, 100);
+  } else pe.classList.add('hide');
+
+  $('over').classList.toggle('hide', !t.over);
+  if (t.over) $('winner').textContent = 'Wygrywa ' + t.winner + '!';
+}
+function toLobby(){ state = null; lastSeq = -1; $('game').classList.add('hide'); $('lobby').classList.remove('hide'); $('over').classList.add('hide'); }
+
+const es = new EventSource('/lobby-events');
+es.onopen = () => { $('conn').textContent = ''; };
+es.onerror = () => { $('conn').textContent = 'brak połączenia, ponawiam…'; };
+es.addEventListener('presence', e => drawLobby(JSON.parse(e.data)));
+es.addEventListener('table', e => drawTable(JSON.parse(e.data)));
+es.addEventListener('ended', toLobby);
+</script>
+</body>
+</html>

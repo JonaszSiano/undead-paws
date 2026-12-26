@@ -64,13 +64,9 @@ button:disabled{opacity:.4}
 
 <div id="game" class="hide">
   <div id="tbl"></div>
-  <div id="mid">
-    <div id="disc"></div>
-    <div id="turn"></div>
-  </div>
+  <div id="turnbar"></div>
   <div id="over" class="hide"></div>
   <div id="pend" class="hide"></div>
-  <div id="log"></div>
   <div id="hand"></div>
   <div id="bar">
     <div id="gerr"></div>
@@ -167,12 +163,12 @@ watch.addEventListener('presence', e => drawWho(JSON.parse(e.data)));
 function renderGame(){
   if (!v || !v.game) return;
   $('tbl').innerHTML = v.players.map(p => `<span class="pl ${p.alive ? '' : 'dead'} ${p.cur ? 'cur' : ''}">${esc(p.name)} · ${p.count}</span>`).join('');
-  $('disc').innerHTML = v.discardTop ? `<img src="/assets/cards/${v.discardTop.img}.jpg" alt="">` : '';
-  const turnTxt = v.over ? '' : (v.yourTurn ? '<b class="ok">Twoja tura</b>' : `Tura: <b>${esc(v.cur)}</b>`) + (v.turnsLeft > 1 ? ` (zostało tur: ${v.turnsLeft})` : '');
-  $('turn').innerHTML = `${turnTxt}<br>Talia: ${v.deckCount} · odrzucone: ${v.discardCount}` + (v.discardTop ? `<br>Wierzch: ${esc(v.discardTop.n)}` : '') +
-    (v.me && !v.me.alive ? '<br><b class="bad">Jesteś martwy</b>' : '') + (v.waitingOn && !v.prompt ? `<br class="dim"><span class="dim">Czekamy na: ${esc(v.waitingOn)}</span>` : '');
-  $('log').innerHTML = v.log.slice(-8).map(esc).join('<br>');
-  $('log').scrollTop = $('log').scrollHeight;
+  $('disc').innerHTML = '';
+  const turnTxt = v.over ? '' : (v.yourTurn ? '<b class="ok" style="font-size:20px">Twoja tura!</b>' : `Tura: <b>${esc(v.cur)}</b> <span class="dim">(patrz na ekran)</span>`) + (v.turnsLeft > 1 ? ` (tur: ${v.turnsLeft})` : '');
+  $('turnbar').innerHTML = `<div style="padding:6px 12px;font-size:15px">${turnTxt}` +
+    (v.me && !v.me.alive ? '<br><b class="bad">Jesteś martwy</b>' : '') + (v.waitingOn && !v.prompt ? `<br><span class="dim">Czekamy na: ${esc(v.waitingOn)}</span>` : '') + '</div>';
+  if (v.yourTurn && !renderGame.wasMine && navigator.vibrate) navigator.vibrate(200);
+  renderGame.wasMine = v.yourTurn;
   $('over').classList.toggle('hide', !v.over);
   if (v.over) $('over').textContent = `Koniec gry! Wygrywa ${v.winner}.`;
   $('endBtn').classList.toggle('hide', false);

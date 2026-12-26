@@ -6,22 +6,22 @@ fs.mkdirSync(out, {recursive: true});
 
 // id (nazwa pliku), nazwa na karcie, znacznik, kolor tła, kolor akcentu
 const CARDS = [
-  ['attack',     'Atak x2',            'x2',  '#c0392b', '#ffb199'],
-  ['attackdead', 'Atak Umarłych',      'x3+', '#7b1e3a', '#f2a6c0'],
+  ['attack',     'Natarcie x2',            'x2',  '#c0392b', '#ffb199'],
+  ['attackdead', 'Fala Upiorów',      'x3+', '#7b1e3a', '#f2a6c0'],
   ['cat',        'Kot',                '=',   '#8e5bd1', '#e0cdfa'],
-  ['clair',      'Jasnowidz',          '?',   '#1f7a8c', '#a8e6f0'],
-  ['clone',      'Sobowtór',           '2',   '#5c6b73', '#d3dde2'],
-  ['dig',        'Głębszy Dobór',      'v',   '#b9770e', '#fbd68a'],
-  ['explode',    'Kot-Bomba',          '!',   '#212121', '#ff8a65'],
-  ['favor',      'Przysługa',          '+',   '#2e8b57', '#b7efc9'],
-  ['feed',       'Nakarm Umarłego',    '>',   '#6d4c41', '#d7b8a8'],
-  ['grave',      'Rabuś Grobów',       '#',   '#37474f', '#b0bec5'],
+  ['clair',      'Wróżka',          '?',   '#1f7a8c', '#a8e6f0'],
+  ['clone',      'Odbicie',           '2',   '#5c6b73', '#d3dde2'],
+  ['dig',        'Szperacz',      'v',   '#b9770e', '#fbd68a'],
+  ['explode',    'Lont',          '!',   '#212121', '#ff8a65'],
+  ['favor',      'Datek',          '+',   '#2e8b57', '#b7efc9'],
+  ['feed',       'Ofiara dla Duchów',    '>',   '#6d4c41', '#d7b8a8'],
+  ['grave',      'Kopacz Mogił',       '#',   '#37474f', '#b0bec5'],
   ['nope',       'Veto!',              'X',   '#b71c1c', '#ff9e9e'],
-  ['see',        'Zerknięcie x3',      '3',   '#1565c0', '#a9cdf7'],
-  ['shufflenow', 'Tasuj TERAZ',        '~',   '#00897b', '#9ee6dc'],
+  ['see',        'Wizja x3',      '3',   '#1565c0', '#a9cdf7'],
+  ['shufflenow', 'Wir',        '~',   '#00897b', '#9ee6dc'],
   ['skip',       'Pas',                '>>',  '#f9a825', '#fff0a8'],
-  ['superskip',  'Super Pas',          '>>>', '#ef6c00', '#ffd2a1'],
-  ['zombie',     'Zombie-Kot',         'Z',   '#33691e', '#c5e89a'],
+  ['superskip',  'Ucieczka',          '>>>', '#ef6c00', '#ffd2a1'],
+  ['zombie',     'Wskrzeszenie',         'Z',   '#33691e', '#c5e89a'],
   ['back',       'Undead Paws',        '',    '#2b2145', '#7a6aa8']
 ];
 

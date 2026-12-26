@@ -93,6 +93,7 @@ const server = http.createServer(async (req, res) => {
 
   if (u.pathname === '/api/info') return json(res, 200, {base: baseUrl(), ips: lanIps(), presence: presence()});
   if (u.pathname === '/api/ping') return json(res, 200, {ok: true, t: Date.now()});
+  if (u.pathname === '/tv') { res.writeHead(302, {Location: '/tv.html'}); return res.end(); }
   if (u.pathname === '/api/lobby') return json(res, 200, presence());
 
   if (u.pathname === '/qr') {
