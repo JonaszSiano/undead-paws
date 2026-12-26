@@ -207,10 +207,7 @@ const server = http.createServer(async (req, res) => {
   const publicMode = process.env.PUBLIC === '1' || viaProxy;
   let p = u.pathname === '/' ? '/index.html' : decodeURIComponent(u.pathname);
   const m = p.match(/^\/assets\/cards\/([a-z0-9_-]+)\.jpg$/i);
-  // własna, animowana grafika karty (Twój GIF przycięty do 5:7) zamiast druku karty; działa też publicznie
-  const ART = {zombie: '/assets/fx/zombie-card.gif'};
-  if (m && ART[m[1].toLowerCase()]) p = ART[m[1].toLowerCase()];
-  else if (publicMode && m) p = `/assets/placeholders/${m[1]}.svg`;
+  if (publicMode && m) p = `/assets/placeholders/${m[1]}.svg`;
   const file = path.normalize(path.join(ROOT, p));
   const blocked = ['server.js', 'game.js', 'gen-placeholders.js', 'package.json', 'package-lock.json', 'render.yaml'];
   if (!file.startsWith(ROOT) || file.includes('node_modules') || file.includes(path.sep + '.git') || blocked.includes(path.basename(file))) { res.statusCode = 403; return res.end('no'); }

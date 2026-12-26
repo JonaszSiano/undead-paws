@@ -6,10 +6,15 @@
   const FX = g.FX = g.FX || {};
   const DEF = {name: 'Wskrzeszenie', by: 'Gracz', img: '/assets/cards/zombie.jpg', speed: 1, shake: 14, particles: 90,
                useScene: true, useGlow: true, usePillar: true, feather: 55,
-               scene: '/assets/fx/scene.gif', video: '/assets/fx/burst.webm', shakeTarget: null};
+               scene: '/assets/fx/scene.gif', video: '/assets/fx/burst.webm', shakeTarget: null,
+               // animowana karta: stopklatka podczas wynurzania, GIF rusza po pełnym pokazaniu, końcówka zwalnia i znika
+               useFrames: true, frames: '/assets/fx/zombie-card/f', slowFrom: 70, endSlowMs: 1400};
   // obszar wyciętej poświaty względem GIF-a 640x360 (x 83..557, y 178..360)
   const GLOW = {left: 12.97, top: 49.44, width: 74.06, height: 50.56};
-  let current = null;
+  let current = null, cardFrames = null;
+  // czasy klatek animowanej karty (ms), z GIF-a przyciętego do 5:7
+  const CARD_DURS = [50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,70,70,70,80,70,70,70,70,70,70,70,80,70,70,70];
+  const loadFrames = o => cardFrames || (cardFrames = CARD_DURS.map((_, i) => { const im = new Image(); im.src = `${o.frames}${String(i).padStart(3, '0')}.jpg`; return im; }));
 
   const mk = (tag, css, parent) => { const e = document.createElement(tag); e.style.cssText = css; if (parent) parent.appendChild(e); return e; };
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -17,6 +22,7 @@
   function preload(o) {
     const opt = Object.assign({}, DEF, o || {});
     const im = new Image(); im.src = opt.scene;
+    if (opt.useFrames) loadFrames(opt);
     const v = document.createElement('video'); v.preload = 'auto'; v.src = opt.video;
   }
 
@@ -26,7 +32,7 @@
     const k = 1 / Math.max(0.2, o.speed), T = ms => ms * k;
     const layer = mk('div', 'position:fixed;inset:0;z-index:50;pointer-events:none;overflow:hidden;font-family:Segoe UI,Arial,sans-serif');
     document.body.appendChild(layer);
-    const timers = [], anims = []; let raf = 0, stopped = false, resolveFn;
+    const timers = [], anims = []; let raf = 0, cardRaf = 0, stopped = false, resolveFn;
     const A = (el, frames, opt) => { const a = el.animate(frames, Object.assign({fill: 'forwards'}, opt)); anims.push(a); return a; };
     const at = (ms, fn) => timers.push(setTimeout(() => { if (!stopped) fn(); }, T(ms)));
 
@@ -90,11 +96,32 @@
     // 5) karta wynurzająca się z ziemi
     const card = mk('div', 'position:absolute;left:50%;bottom:22vh;width:min(17vw,230px);aspect-ratio:5/7;transform:translate(-50%,60vh) scale(.5) rotate(-9deg);opacity:0;' +
       'border-radius:12px;overflow:hidden;box-shadow:0 0 30px 6px rgba(190,255,60,.75),0 0 90px 20px rgba(120,220,0,.45);background:#3b3157', layer);
-    const im = mk('img', 'width:100%;height:100%;object-fit:cover;display:block', card); im.src = o.img; im.alt = '';
+    // karta: kanwa z klatkami GIF-a (stopklatka = klatka 0), a gdy klatki są wyłączone zwykły obraz
+    const frames = o.useFrames ? loadFrames(o) : null; let cctx = null;
+    if (frames) {
+      const cvs = mk('canvas', 'width:100%;height:100%;display:block', card); cvs.width = 257; cvs.height = 360; cctx = cvs.getContext('2d');
+    } else { const im = mk('img', 'width:100%;height:100%;object-fit:cover;display:block', card); im.src = o.img; im.alt = ''; }
+    const drawFrame = i => { const im = frames && frames[Math.max(0, Math.min(frames.length - 1, i))]; if (cctx && im && im.complete && im.naturalWidth) cctx.drawImage(im, 0, 0, 257, 360); };
+    if (frames) { if (frames[0].complete && frames[0].naturalWidth) drawFrame(0); else frames[0].addEventListener('load', () => drawFrame(0)); }
+    const NAT = CARD_DURS.reduce((a, b) => a + b, 0), E1 = NAT * o.slowFrom / 100, R = NAT - E1, D2 = o.endSlowMs, RISE_END = 2150;
+    const nativeAt = e => e <= E1 ? e : E1 + R * (1 - Math.pow(1 - Math.min(1, (e - E1) / D2), 2.2));   // po slowFrom klatki zwalniają do zatrzymania
+    const frameAt = nat => { let acc = 0; for (let i = 0; i < CARD_DURS.length; i++) { acc += CARD_DURS[i]; if (nat < acc) return i; } return CARD_DURS.length - 1; };
     A(card, [{transform: 'translate(-50%,60vh) scale(.5) rotate(-9deg)', opacity: 0},
              {transform: 'translate(-50%,-4vh) scale(1.08) rotate(2deg)', opacity: 1, offset: .75},
              {transform: 'translate(-50%,0) scale(1) rotate(0deg)', opacity: 1}], {duration: T(1000), delay: T(1150), easing: 'cubic-bezier(.2,.8,.3,1)'});
     A(card, [{filter: 'brightness(1)'}, {filter: 'brightness(2.6)', offset: .25}, {filter: 'brightness(1)'}], {duration: T(500), delay: T(2000)});
+    // dopiero gdy karta jest cała pokazana, rusza animacja z klatek; końcówka zwalnia, a w tej samej chwili zaczyna się znikanie karty
+    if (frames) at(RISE_END, () => {
+      const t0 = performance.now();
+      const step = now => { if (stopped) return; const e = (now - t0) * o.speed; drawFrame(frameAt(nativeAt(e))); if (e < E1 + D2) cardRaf = requestAnimationFrame(step); };
+      cardRaf = requestAnimationFrame(step);
+    });
+    at(RISE_END + E1, () => {
+      A(card, [{opacity: 1, transform: 'translate(-50%,0) scale(1)', filter: 'brightness(1)'},
+               {opacity: 1, transform: 'translate(-50%,-2vh) scale(1.03)', filter: 'brightness(1.7)', offset: .45},
+               {opacity: 0, transform: 'translate(-50%,-7vh) scale(.9)', filter: 'brightness(2.8)'}], {duration: T(D2), easing: 'ease-in'});
+      A(ban, [{opacity: 1}, {opacity: 0}], {duration: T(D2 * 0.7), easing: 'ease-in'});
+    });
 
     // 6) baner
     const ban = mk('div', 'position:absolute;left:0;right:0;bottom:9vh;display:flex;justify-content:center;transform:translateX(-120%);opacity:0', layer);
@@ -114,12 +141,12 @@
     at(700, () => { const a = target.animate(shakeFrames(40), {duration: T(1300), easing: 'linear'}); anims.push(a); });
 
     // 8) wygaszenie i sprzątanie
-    const TOTAL = 4300;
-    at(TOTAL - 800, () => A(layer, [{opacity: 1}, {opacity: 0}], {duration: T(800), easing: 'ease-in'}));
+    const TOTAL = RISE_END + E1 + D2 + 350;
+    at(TOTAL - 600, () => A(layer, [{opacity: 1}, {opacity: 0}], {duration: T(600), easing: 'ease-in'}));
     const done = new Promise(res => { resolveFn = res; });
     at(TOTAL, () => cancel(true));
     function cancel(finished) {
-      if (stopped) return; stopped = true; cancelAnimationFrame(raf); timers.forEach(clearTimeout);
+      if (stopped) return; stopped = true; cancelAnimationFrame(raf); cancelAnimationFrame(cardRaf); timers.forEach(clearTimeout);
       anims.forEach(a => { try { a.cancel(); } catch (e) {} });
       if (vid) { try { vid.pause(); } catch (e) {} }
       layer.remove(); current = null; resolveFn(!!finished);

@@ -45,6 +45,9 @@ textarea{width:100%;height:100px;margin-top:6px;background:#120f19;color:#bdb5d1
   <label>Prędkość całości <span id="v_speed"></span></label><input type="range" id="speed" min="0.5" max="2" step="0.05">
   <label>Siła drżenia obrazu (px) <span id="v_shake"></span></label><input type="range" id="shake" min="0" max="40" step="1">
   <label>Gęstość spor <span id="v_particles"></span></label><input type="range" id="particles" min="0" max="240" step="5">
+  <div class="chk"><input type="checkbox" id="useFrames" checked><label style="margin:0;color:#eee9f7">Karta z animacją GIF (stopklatka, potem start)</label></div>
+  <label>Od którego momentu GIF zwalnia (% jego długości) <span id="v_slowFrom"></span></label><input type="range" id="slowFrom" min="30" max="95" step="1">
+  <label>Hamowanie końcówki i znikanie karty (ms) <span id="v_endSlowMs"></span></label><input type="range" id="endSlowMs" min="400" max="3000" step="50">
   <label>Miękkość krawędzi sceny (mniej = bardziej rozmyte) <span id="v_feather"></span></label><input type="range" id="feather" min="10" max="95" step="1">
   <div class="chk"><input type="checkbox" id="useScene" checked><label style="margin:0;color:#eee9f7">Scena z Twojego GIF-a</label></div>
   <div class="chk"><input type="checkbox" id="useGlow" checked><label style="margin:0;color:#eee9f7">Poświata (wycięta z GIF-a)</label></div>
@@ -60,8 +63,8 @@ textarea{width:100%;height:100px;margin-top:6px;background:#120f19;color:#bdb5d1
 <script src="/fx-summon.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const KEYS = ['by', 'name', 'speed', 'shake', 'particles', 'feather', 'useScene', 'useGlow', 'usePillar'];
-const NUM = {speed: 2, shake: 0, particles: 0, feather: 0};
+const KEYS = ['by', 'name', 'speed', 'shake', 'particles', 'feather', 'slowFrom', 'endSlowMs', 'useFrames', 'useScene', 'useGlow', 'usePillar'];
+const NUM = {speed: 2, shake: 0, particles: 0, feather: 0, slowFrom: 0, endSlowMs: 0};
 const DEFAULTS = Object.assign({}, FX.SUMMON_DEFAULTS, {by: 'Mordeczka'});
 function load() { let s = {}; try { s = JSON.parse(localStorage.getItem('fx_summon2') || '{}'); } catch (e) {} return Object.assign({}, DEFAULTS, s); }
 function read() { const o = {}; KEYS.forEach(k => { const e = $(k); o[k] = e.type === 'checkbox' ? e.checked : (k in NUM ? parseFloat(e.value) : e.value); }); return o; }
