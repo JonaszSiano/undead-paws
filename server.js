@@ -77,6 +77,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   if (u.pathname === '/api/lobby') return json(res, 200, presence());
+  if (u.pathname === '/api/ping') return json(res, 200, {ok: true, t: Date.now()});
   if (u.pathname === '/api/leave' && req.method === 'POST') {
     try {
       const b = await readBody(req);
@@ -168,6 +169,22 @@ setInterval(() => {
   hostClients.forEach(r => r.write(': ping\n\n'));
   watchers.forEach(r => r.write(': ping\n\n'));
 }, 15000);
+
+// Keep-alive: darmowy plan Rendera usypia serwer po ok. 15 min bez ruchu przychodzącego.
+// Gdy ktoś jest w lobby albo połączony, serwer co 4-6 min (losowo) pinguje swój publiczny adres.
+const hasActivity = () => SLOTS.some(s => lobby[s] || phones[s].size) || watchers.size > 0;
+function scheduleSelfPing() {
+  const ms = (4 + Math.random() * 2) * 60 * 1000;
+  setTimeout(async () => {
+    const url = process.env.RENDER_EXTERNAL_URL;
+    if (url && hasActivity()) {
+      try { const r = await fetch(url + '/api/ping'); console.log(`[keepalive] ping ${r.status}`); }
+      catch (e) { console.log('[keepalive] błąd: ' + e.message); }
+    }
+    scheduleSelfPing();
+  }, ms).unref();
+}
+scheduleSelfPing();
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log('Undead Paws - serwer działa.');

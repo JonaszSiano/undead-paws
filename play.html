@@ -66,6 +66,8 @@ function drawWho(p){
   const html = '<div style="color:#9b93b3;margin-bottom:4px">Przy stole:</div>' + rows;
   $('who').innerHTML = html; $('who2').innerHTML = html;
 }
+// ping co 4-6 min (losowo), dopóki strona jest otwarta
+(function keepAlive(){ setTimeout(() => { fetch('/api/ping').catch(()=>{}); keepAlive(); }, (4 + Math.random() * 2) * 60000); })();
 const watch = new EventSource('/lobby-events');
 watch.addEventListener('presence', e => drawWho(JSON.parse(e.data)));
 async function leave(){

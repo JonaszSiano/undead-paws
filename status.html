@@ -34,6 +34,8 @@ function draw(p){
   }).join('');
 }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// ping co 4-6 min (losowo), dopóki strona jest otwarta
+(function keepAlive(){ setTimeout(() => { fetch('/api/ping').catch(()=>{}); keepAlive(); }, (4 + Math.random() * 2) * 60000); })();
 const es = new EventSource('/lobby-events');
 es.onopen = () => { $('conn').textContent = 'na żywo'; $('conn').className = 'ok'; };
 es.onerror = () => { $('conn').textContent = 'brak połączenia, ponawiam…'; $('conn').className = 'bad'; };
