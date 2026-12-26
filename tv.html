@@ -66,6 +66,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#120f1c;color:#eee9f7;
 #over h1{font-size:calc(var(--u)*7);margin:0;color:#7be495}
 #over p{font-size:calc(var(--u)*2.4);color:#b8a9e6}
 #conn{position:fixed;right:calc(var(--u)*1);bottom:calc(var(--u)*.6);font-size:calc(var(--u)*1.1)}
+#shuf{position:fixed;inset:0;background:#120f1ce6;z-index:8;display:flex;align-items:center;justify-content:center;transition:opacity .35s}
+#shuf.fade{opacity:0}
+#shufstage{position:relative;width:1px;height:1px}
 </style>
 </head>
 <body>
@@ -94,8 +97,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#120f1c;color:#eee9f7;
   </div>
 </div>
 <div id="over" class="hide"><h1 id="winner"></h1><p>Gra zakończona. Zagrajcie jeszcze raz z telefonów (Zakończ grę, potem Start gry).</p></div>
+<div id="shuf" class="hide"><div id="shufstage"></div></div>
 <div id="conn" class="dim"></div>
 
+<script src="/fx.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -104,7 +109,22 @@ $('url').textContent = 'lub wejdź na ' + location.origin + '/play.html';
 // ping co 4-6 min (losowo), dopóki ekran jest otwarty
 (function keepAlive(){ setTimeout(() => { fetch('/api/ping').catch(()=>{}); keepAlive(); }, (4 + Math.random() * 2) * 60000); })();
 
-let lastSeq = -1, pendTimer = null, state = null;
+let lastSeq = -1, pendTimer = null, state = null, lastShuf = null;
+
+// animacja tasowania talii: liczba kart = bieżąca liczba kart w talii
+async function playShuffle(count) {
+  const ov = $('shuf'), st = $('shufstage');
+  ov.classList.remove('hide', 'fade');
+  st.style.transform = `scale(${Math.max(0.8, window.innerWidth / 1280 * 1.4)})`;
+  await FX.shuffle(st, {count: Math.max(2, count)});
+  ov.classList.add('fade');
+  setTimeout(() => { if (ov.classList.contains('fade')) ov.classList.add('hide'); }, 400);
+}
+function maybeShuffle(t) {
+  if (!t.shuffleSeq) return;
+  if (lastShuf === null) lastShuf = t.log.length <= 3 ? 0 : t.shuffleSeq;   // dołączenie w trakcie gry: bez animacji
+  if (t.shuffleSeq > lastShuf) { lastShuf = t.shuffleSeq; playShuffle(t.deckCount); }
+}
 
 function drawLobby(p){
   $('slots').innerHTML = Object.keys(p).map((s, i) => {
@@ -118,6 +138,7 @@ function backs(n){ const k = Math.min(n, 8); return '<img src="/assets/placehold
 
 function drawTable(t){
   state = t;
+  maybeShuffle(t);
   $('lobby').classList.add('hide'); $('game').classList.remove('hide');
   $('players').innerHTML = t.players.map(p => `<div class="pl ${p.cur ? 'cur' : ''} ${p.alive ? '' : 'dead'}"><div class="nm">${esc(p.name)}</div><div class="ct">${p.alive ? p.count + ' kart' : 'martwy'}</div><div class="backs">${p.alive ? backs(p.count) : ''}</div></div>`).join('');
   $('deckN').textContent = t.deckCount; $('discN').textContent = t.discardCount;
@@ -149,7 +170,7 @@ function drawTable(t){
   $('over').classList.toggle('hide', !t.over);
   if (t.over) $('winner').textContent = 'Wygrywa ' + t.winner + '!';
 }
-function toLobby(){ state = null; lastSeq = -1; $('game').classList.add('hide'); $('lobby').classList.remove('hide'); $('over').classList.add('hide'); }
+function toLobby(){ state = null; lastSeq = -1; lastShuf = null; FX.stop(); $('shuf').classList.add('hide'); $('game').classList.add('hide'); $('lobby').classList.remove('hide'); $('over').classList.add('hide'); }
 
 const es = new EventSource('/lobby-events');
 es.onopen = () => { $('conn').textContent = ''; };

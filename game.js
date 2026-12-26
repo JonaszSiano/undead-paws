@@ -35,7 +35,7 @@ function createGame(entries, onChange) {
   let uid = 0;
   const mk = t => ({id: ++uid, t});
   const g = {players: [], deck: [], discard: [], cur: 0, turnsLeft: 1, pending: null, prompt: null,
-             log: [], lastHidden: [], over: false, winner: null, promptSeq: 0, playSeq: 0, lastPlay: null};
+             log: [], lastHidden: [], over: false, winner: null, promptSeq: 0, playSeq: 0, lastPlay: null, shuffleSeq: 0};
   const log = m => { g.log.push(m); if (g.log.length > 60) g.log.shift(); };
   const changed = () => { if (onChange) onChange(); };
   const err = error => ({ok: false, error});
@@ -56,6 +56,7 @@ function createGame(entries, onChange) {
   g.deck = pool.concat(zombies);
   for (let i = 0; i < Math.min(g.players.length - 1, T.explode.cnt); i++) g.deck.push(mk('explode'));
   shuffle(g.deck);
+  g.shuffleSeq = 1;                     // pierwsze tasowanie przy starcie partii
   g.cur = Math.floor(Math.random() * g.players.length);
   log(`Gra rozpoczęta. Zaczyna ${g.players[g.cur].name}.`);
 
@@ -181,7 +182,7 @@ function createGame(entries, onChange) {
       case 'attack': advance(owedBase() + 2); break;
       case 'attackdead': advance(owedBase() + 3 * dead().length); break;
       case 'see': await info(p, 'Wierzch talii (1 = następna karta):\n' + (g.deck.slice(0, 3).map((c, i) => `${i + 1}. ${cn(c)}`).join('\n') || 'talia pusta')); break;
-      case 'shufflenow': shuffle(g.deck); log('Talia przetasowana.'); break;
+      case 'shufflenow': shuffle(g.deck); g.shuffleSeq++; log('Talia przetasowana.'); break;
       case 'favor': {
         const t = await pickOpp(p, true, 'Od kogo chcesz kartę?'); if (!t) break;
         const c = pickRandom(t.hand); p.hand.push(c); log(`${t.name} oddaje ${p.name} kartę.`); break; }
@@ -193,7 +194,7 @@ function createGame(entries, onChange) {
       case 'grave': {
         let n = 0;
         dead().filter(x => x.hand.length).forEach(x => { g.deck.push(pickRandom(x.hand)); n++; });
-        shuffle(g.deck); log(`Kopacz Mogił: ${n} kart wróciło do talii, talia przetasowana.`); break; }
+        shuffle(g.deck); g.shuffleSeq++; log(`Kopacz Mogił: ${n} kart wróciło do talii, talia przetasowana.`); break; }
       case 'clair': {
         const pos = g.lastHidden.map(c => g.deck.indexOf(c) + 1).filter(x => x > 0);
         await info(p, 'Lont(y) leżą na pozycjach od wierzchu: ' + (pos.join(', ') || 'brak'));
@@ -310,7 +311,7 @@ function createGame(entries, onChange) {
       players: g.players.map((p, i) => ({name: p.name, count: p.hand.length, alive: p.alive, cur: i === g.cur && !g.over})),
       deckCount: g.deck.length, discardCount: g.discard.length,
       discardTop: top ? {n: top.eff ? `${cn(top)} (jako ${T[top.eff].n})` : cn(top), img: imgOf(top.t)} : null,
-      lastPlay: g.lastPlay, cur: cur.name, turnsLeft: g.turnsLeft, yourTurn: !!me && me === cur && me.alive && !g.over,
+      lastPlay: g.lastPlay, shuffleSeq: g.shuffleSeq, cur: cur.name, turnsLeft: g.turnsLeft, yourTurn: !!me && me === cur && me.alive && !g.over,
       pending: g.pending ? {label: g.pending.label, by: g.pending.by, nopes: g.pending.nopes, active: g.pending.nopes % 2 === 0, msLeft: Math.max(0, g.pending.endsAt - Date.now())} : null,
       prompt: g.prompt && me && g.prompt.slot === me.slot ? g.prompt.data : null,
       waitingOn: g.prompt ? g.players.find(p => p.slot === g.prompt.slot).name : null,

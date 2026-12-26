@@ -4,8 +4,8 @@
   const rand = (a, b) => a + Math.random() * (b - a);
   const T = (x, y, r = 0) => `translate(${x}px,${y}px) rotate(${r}deg)`;
   const DEFAULTS = {
-    style: 'riffle', count: 24, duration: 2200, riffles: 2, cardW: 130,
-    thick: 1.1, tilt: 6, spread: 0.62, lift: 22, easing: 'ease-in-out',
+    style: 'riffle', count: 45, duration: 1700, riffles: 1, cardW: 130,
+    thick: 0.8, tilt: 13.5, spread: 0.62, lift: 22, easing: 'linear',
     backUrl: '/assets/placeholders/back.svg'
   };
   let runId = 0;
