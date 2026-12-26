@@ -1,0 +1,22 @@
+﻿{
+    "name":  "undead-paws",
+    "version":  "1.0.0",
+    "description":  "",
+    "main":  "server.js",
+    "scripts":  {
+                    "test":  "echo \"Error: no test specified\" \u0026\u0026 exit 1",
+                    "start":  "node server.js"
+                },
+    "keywords":  [
+
+                 ],
+    "author":  "",
+    "license":  "ISC",
+    "type":  "commonjs",
+    "dependencies":  {
+                         "qrcode":  "^1.5.4"
+                     },
+    "engines":  {
+                    "node":  "\u003e=18"
+                }
+}

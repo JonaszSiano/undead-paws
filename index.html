@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Undead Paws - sandbox</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#15121c;color:#e8e4f0;font-family:Segoe UI,Arial,sans-serif;display:flex;height:100vh;overflow:hidden}
+#main{flex:1;display:flex;flex-direction:column;min-width:0}
+#side{width:310px;background:#1f1a2b;border-left:1px solid #3a3150;padding:10px;overflow:auto}
+h1{font-size:16px;margin:0;padding:8px 12px;background:#241e33}
+#opps{display:flex;gap:12px;padding:8px 12px}
+.opp{flex:1;background:#221c30;border:1px solid #3a3150;border-radius:8px;padding:6px;min-height:100px}
+.opp.dead{opacity:.55;border-style:dashed}
+.opp .t{font-size:13px;margin-bottom:4px}
+.mini{display:inline-block;width:38px;height:54px;margin:1px;border-radius:4px;background:#4b3f6b;border:1px solid #7a6aa8;overflow:hidden;vertical-align:top}
+.mini img{width:100%;height:100%;object-fit:cover}
+#mid{display:flex;gap:20px;align-items:center;justify-content:center;padding:6px;min-height:150px}
+.pile{text-align:center;font-size:12px}
+.pile .box{width:96px;height:134px;border-radius:8px;border:2px solid #7a6aa8;background:#3b3157;display:flex;align-items:center;justify-content:center;overflow:hidden;margin:auto}
+.pile img{width:100%;height:100%;object-fit:cover}
+#bar{height:30px;text-align:center;font-size:14px;color:#ffd166;line-height:30px}
+#log{flex:1;overflow:auto;padding:6px 12px;font-size:12px;background:#120f19;color:#bdb5d1;min-height:60px}
+#hand{display:flex;gap:6px;padding:10px 12px;overflow-x:auto;background:#241e33;min-height:190px}
+.card{flex:0 0 auto;width:112px;cursor:pointer;border:2px solid transparent;border-radius:8px;background:#2f2745;text-align:center;font-size:11px;padding:2px}
+.card img{width:100%;height:140px;object-fit:cover;border-radius:6px;display:block}
+.card.sel{border-color:#ffd166;transform:translateY(-8px)}
+button{background:#5b46a0;color:#fff;border:0;border-radius:6px;padding:6px 10px;cursor:pointer;font-size:12px;margin:2px}
+button:hover{background:#7059c4}
+button.red{background:#9b2c3c}
+#actions{padding:6px 12px;background:#241e33}
+#side h2{font-size:13px;margin:10px 0 4px;color:#b8a9e6}
+#spawn button{width:47%;text-align:left}
+label{font-size:12px;display:block;margin:3px 0}
+.ok{color:#7be495}.bad{color:#ff6b6b}
+select{background:#2f2745;color:#fff;border:1px solid #5b46a0;padding:3px}
+#deckview{font-size:11px;max-height:160px;overflow:auto;background:#120f19;padding:4px;display:none}
+#modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:9}
+#modal .in{background:#2a2240;border:1px solid #7a6aa8;border-radius:10px;padding:16px;max-width:420px;text-align:center}
+#modal .in p{white-space:pre-line}
+</style>
+</head>
+<body>
+<div id="main">
+  <h1>Undead Paws - sandbox testowy (tura przeciwników nigdy się nie zaczyna)</h1>
+  <div id="opps"></div>
+  <div id="mid">
+    <div class="pile"><div class="box" id="deckbox">talia</div><div id="deckcount"></div></div>
+    <div class="pile"><div class="box" id="discbox"></div><div>odrzucone <span id="disccount"></span></div></div>
+    <div id="status" style="font-size:13px"></div>
+  </div>
+  <div id="bar"></div>
+  <div id="log"></div>
+  <div id="actions">
+    <button onclick="playSelected()">Zagraj zaznaczone</button>
+    <button onclick="drawEnd()">Dobierz kartę i zakończ turę</button>
+    <button class="red" onclick="setup()">Reset</button>
+    <span style="font-size:12px">Klik = zaznacz, dwuklik = zagraj. Para/trójka: zaznacz 2-3 takie same karty (Klon liczy się jako dowolna z zaznaczonych).</span>
+  </div>
+  <div id="hand"></div>
+</div>
+<div id="side">
+  <h2>Lobby (jeden QR)</h2>
+  <div id="qrbox" style="font-size:12px">
+    <div style="text-align:center"><img id="qr" width="200" height="200" style="background:#fff"></div>
+    <div id="lan" style="margin-top:4px;word-break:break-all;text-align:center"></div>
+    <div style="margin-top:6px">Miejsce A: <span id="pa" class="bad">wolne</span></div>
+    <div>Miejsce B: <span id="pb" class="bad">wolne</span></div>
+    <button onclick="fetch('/api/host/reset',{method:'POST'})">Wyczyść lobby</button>
+    <div style="margin-top:4px;color:#9b93b3">Telefon musi być w tej samej sieci Wi-Fi co komputer.</div>
+  </div>
+  <h2>Spawn karty</h2>
+  <label>Dokąd: <select id="where">
+    <option value="hand">Moja ręka</option>
+    <option value="a">Ręka Przeciwnika A</option>
+    <option value="top">Wierzch talii</option>
+    <option value="disc">Stos odrzuconych</option>
+  </select></label>
+  <div id="spawn"></div>
+  <h2>Przeciwnicy i testy</h2>
+  <button onclick="toggleAlive(1)">Zabij / ożyw A</button>
+  <button onclick="toggleAlive(2)">Zabij / ożyw B</button>
+  <button onclick="attackMe()">Zaatakuj mnie (2 tury)</button>
+  <button onclick="oppShuffle()">Przeciwnik gra Tasuj (test Nie!)</button>
+  <button onclick="oppZombie()">Przeciwnik gra Zombie (test Jasnowidza)</button>
+  <label><input type="checkbox" id="autoNope"> Przeciwnik A zagrywa Nie! jeśli ma</label>
+  <label><input type="checkbox" id="showHands" checked> Pokaż ręce przeciwników</label>
+  <label><input type="checkbox" id="showDeck"> Pokaż kolejność talii (od wierzchu)</label>
+  <div id="deckview"></div>
+</div>
+<div id="modal"><div class="in" id="modalin"></div></div>
+<script>
+// Własne nazwy kart na ekranie. Grafika = assets/cards/<img>.jpg
+const T = {
+  attack:     {n:'Atak x2',            cnt:2},
+  attackdead: {n:'Atak Umarłych',      cnt:3},
+  cat1:       {n:'Kot Dyniowy',        cnt:4, img:'cat'},
+  cat2:       {n:'Kot Rozdarty',       cnt:4, img:'cat'},
+  cat3:       {n:'Kot Elektryk',       cnt:4, img:'cat'},
+  cat4:       {n:'Kot Wampir',         cnt:4, img:'cat'},
+  clair:      {n:'Jasnowidz',          cnt:2, any:1},
+  clone:      {n:'Sobowtór',           cnt:3},
+  dig:        {n:'Głębszy Dobór',      cnt:4},
+  explode:    {n:'Kot-Bomba',          cnt:4},
+  favor:      {n:'Przysługa',          cnt:3},
+  feed:       {n:'Nakarm Umarłego',    cnt:2, any:1},
+  grave:      {n:'Rabuś Grobów',       cnt:1},
+  nope:       {n:'Veto!',              cnt:5, any:1},
+  see:        {n:'Zerknięcie x3',      cnt:4},
+  shufflenow: {n:'Tasuj TERAZ',        cnt:2, any:1},
+  skip:       {n:'Pas',                cnt:3},
+  superskip:  {n:'Super Pas',          cnt:2},
+  zombie:     {n:'Zombie-Kot',         cnt:5}
+};
+const isCat = t => t.startsWith('cat');
+const img = t => 'assets/cards/' + (T[t].img || t) + '.jpg';
+const $ = s => document.querySelector(s);
+let uid, deck, discard, P, you, sel, pending, lastHidden, turnsLeft, oppOwed;
+
+const shuffle = a => { for (let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
+const mk = t => ({id:++uid, t});
+const log = m => { const l=$('#log'); l.innerHTML += '<div>'+m+'</div>'; l.scrollTop=l.scrollHeight; };
+const name = c => T[c.t].n;
+
+function setup(){
+  uid=0; deck=[]; discard=[]; sel=new Set(); pending=null; lastHidden=[]; turnsLeft=1; oppOwed=0;
+  for (const t in T) for (let i=0;i<T[t].cnt;i++) deck.push(mk(t));
+  shuffle(deck);
+  P=[{n:'Ty',hand:[],alive:true},{n:'Przeciwnik A',hand:[],alive:true},{n:'Przeciwnik B',hand:[],alive:false}];
+  you=P[0];
+  const take = t => { const i=deck.findIndex(c=>c.t===t); return deck.splice(i,1)[0]; };
+  for (const t in T) { if (t==='explode') continue; if (isCat(t) && t!=='cat1') continue; you.hand.push(take(t)); }
+  for (let i=0;i<7;i++){ const k=deck.findIndex(c=>c.t!=='explode'); P[1].hand.push(deck.splice(k,1)[0]); }
+  $('#log').innerHTML=''; $('#bar').textContent='';
+  log('Start: masz po jednej karcie każdego typu (bez Kota-Bomby). Przeciwnik A ma 7 losowych. B jest martwy.');
+  render();
+}
+
+function render(){
+  $('#opps').innerHTML = P.slice(1).map(p=>{
+    const show=$('#showHands').checked;
+    const cards=p.hand.map(c=> show?`<span class="mini" title="${name(c)}"><img src="${img(c.t)}"></span>`:'<span class="mini"></span>').join('');
+    return `<div class="opp ${p.alive?'':'dead'}"><div class="t">${p.n} ${p.alive?'':'(martwy)'} - kart: ${p.hand.length}</div>${cards}</div>`;
+  }).join('');
+  $('#deckcount').textContent = deck.length+' kart';
+  $('#disccount').textContent = '('+discard.length+')';
+  const top=discard[discard.length-1];
+  $('#discbox').innerHTML = top ? `<img src="${img(top.t)}">` : '';
+  $('#status').innerHTML = `Ty: ${you.alive?'żywy':'<b style="color:#ff6b6b">MARTWY</b>'}<br>Twoje tury do końca: ${turnsLeft}<br>Przeciwnik A zalega z turami: ${oppOwed}`;
+  $('#hand').innerHTML = you.hand.map(c=>`<div class="card ${sel.has(c.id)?'sel':''}" onclick="toggle(${c.id})" ondblclick="dbl(${c.id})"><img src="${img(c.t)}" onerror="this.style.background='#4b3f6b'"><div>${name(c)}</div></div>`).join('');
+  $('#deckview').style.display = $('#showDeck').checked?'block':'none';
+  $('#deckview').innerHTML = deck.map((c,i)=>(i+1)+'. '+name(c)).join('<br>');
+  pushState();
+}
+
+// ---------- połączenie z serwerem (QR / telefony) ----------
+let pushTimer=null;
+function viewOf(p){
+  return {name:p.n, alive:p.alive, hand:p.hand.map(c=>({n:name(c), img:T[c.t].img||c.t})), deckCount:deck.length, discardCount:discard.length};
+}
+function pushState(){
+  if (location.protocol==='file:') return;
+  clearTimeout(pushTimer);
+  pushTimer=setTimeout(()=>{
+    fetch('/api/host/state',{method:'POST',body:JSON.stringify({views:{a:viewOf(P[1]),b:viewOf(P[2])}})}).catch(()=>{});
+  },100);
+}
+function initServer(){
+  if (location.protocol==='file:'){
+    $('#qrbox').innerHTML='<span class="bad">Strona otwarta z pliku. Uruchom serwer (node server.js) i wejdź na http://localhost:3000/</span>';
+    return;
+  }
+  $('#qr').src='/qr?t='+Date.now();
+  fetch('/api/info').then(r=>r.json()).then(i=>{
+    $('#lan').innerHTML='Adres: <b>'+i.base+'</b>'+(i.ips.length>1?'<br>Inne interfejsy: '+i.ips.map(x=>x.name+' '+x.address).join(', '):'');
+  });
+  const es=new EventSource('/host-events');
+  const setP=(id,idx,d,def)=>{
+    const e=$(id), p=P[idx];
+    if (!d){ e.textContent='wolne'; e.className='bad'; p.n=def; return; }
+    p.n=d.name;
+    e.textContent=d.name+' - '+(d.ready?'READY':'nie gotowy')+(d.online?'':' (offline)');
+    e.className=(d.ready&&d.online)?'ok':'bad';
+  };
+  es.addEventListener('presence',e=>{ const d=JSON.parse(e.data); setP('#pa',1,d.a,'Przeciwnik A'); setP('#pb',2,d.b,'Przeciwnik B'); render(); });
+  es.addEventListener('msg',e=>{ const d=JSON.parse(e.data); log('Telefon '+d.name+': '+d.type+' (opóźnienie ok. '+(Date.now()-d.at)+' ms)'); });
+}
+document.addEventListener('change', e=>{ if(e.target.id==='showHands'||e.target.id==='showDeck') render(); });
+
+function toggle(id){ if(sel.has(id)) sel.delete(id); else sel.add(id); render(); }
+function dbl(id){ sel=new Set([id]); playSelected(); }
+
+// ---------- okna ----------
+function ask(title, opts){
+  return new Promise(res=>{
+    const m=$('#modal'), i=$('#modalin');
+    i.innerHTML='<p>'+title+'</p>';
+    opts.forEach(o=>{ const b=document.createElement('button'); b.textContent=o.label; b.onclick=()=>{m.style.display='none';res(o.value);}; i.appendChild(b); });
+    m.style.display='flex';
+  });
+}
+const info = t => ask(t,[{label:'OK',value:1}]);
+function askNumber(title,max){
+  return new Promise(res=>{
+    const m=$('#modal'), i=$('#modalin');
+    i.innerHTML=`<p>${title}</p><input id="num" type="number" min="1" max="${max}" value="${Math.ceil(max/2)}" style="width:80px"> <button id="numok">OK</button>`;
+    $('#numok').onclick=()=>{ let v=parseInt($('#num').value)||1; v=Math.max(1,Math.min(max,v)); m.style.display='none'; res(v); };
+    m.style.display='flex';
+  });
+}
+
+// ---------- tury ----------
+function finishTurn(){
+  if (turnsLeft>1){ turnsLeft--; log('Zostało tur do zagrania: '+turnsLeft); }
+  else { turnsLeft=1; log('Koniec tury. Tura przeciwnika się nie zaczyna, znów grasz Ty.'); }
+}
+function endAll(){ turnsLeft=1; log('Koniec wszystkich Twoich tur. Tura przeciwnika się nie zaczyna.'); }
+
+async function drawEnd(){
+  if (pending) return;
+  if (!you.alive){ log('Jesteś martwy, nie dobierasz.'); return; }
+  await drawOne();
+  finishTurn(); render();
+}
+async function drawOne(){
+  if (!deck.length){ log('Talia jest pusta.'); return; }
+  const c=deck.shift();
+  if (c.t==='explode'){ await handleExplode(c); }
+  else { you.hand.push(c); log('Dobrałeś: '+name(c)); }
+}
+async function handleExplode(c){
+  log('Dobrałeś Kota-Bombę!');
+  const z=you.hand.find(x=>x.t==='zombie');
+  if (z){
+    const yes=await ask('Dobrałeś Kota-Bombę! Zagrać Zombie-Kota, żeby przeżyć?',[{label:'Tak',value:true},{label:'Nie, ginę',value:false}]);
+    if (yes){ await playZombie(z,c); return; }
+  }
+  kill(you); discard.push(c); log('<b>Zginąłeś.</b>');
+}
+function kill(p){ p.alive=false; discard.push(...p.hand); p.hand=[]; }
+async function playZombie(z,c){
+  you.hand.splice(you.hand.indexOf(z),1); discard.push(z);
+  const dead=P.filter(p=>p!==you&&!p.alive);
+  let revived=null;
+  if (dead.length){
+    revived = dead.length===1 ? dead[0] : await ask('Kogo ożywić?', dead.map(d=>({label:d.n,value:d})));
+    revived.alive=true; revived.hand=[];
+    log('Ożywiony: '+revived.n);
+  }
+  const hidden=[];
+  const kittens=[c];
+  if (revived){ let k=discard.findIndex(x=>x.t==='explode'); kittens.push(k>=0?discard.splice(k,1)[0]:mk('explode')); }
+  for (let i=0;i<kittens.length;i++){
+    const pos=await askNumber((i===0?'Gdzie schować swojego Kota-Bombę?':'Gdzie schować Kota-Bombę ożywionego gracza?')+'\nPozycja od wierzchu (1 = następna karta, '+(deck.length+1)+' = spód).', deck.length+1);
+    deck.splice(pos-1,0,kittens[i]); hidden.push(kittens[i]);
+  }
+  lastHidden=hidden;
+  log('Zombie-Kot zagrany, ukryto '+hidden.length+' Kot(y)-Bomby w talii.');
+}
+
+// ---------- okno Veto ----------
+function queue(label, apply, byOpp){
+  pending={label,apply,nopes:0,byOpp};
+  showBar(); schedule(); oppNope();
+  return true;
+}
+function showBar(){ $('#bar').textContent = pending ? `Akcja: ${pending.label} - ${pending.nopes%2?'ZABLOKOWANA':'aktywna'} (kliknij Veto! w ręce, żeby zmienić; ~2.5 s)` : ''; }
+function schedule(){ clearTimeout(pending.t); pending.t=setTimeout(resolve,2500); }
+async function resolve(){
+  const p=pending; if(!p) return; clearTimeout(p.ot); pending=null; $('#bar').textContent='';
+  if (p.nopes%2===0){ log('Wykonano: '+p.label); await p.apply(); } else log('Zablokowane przez Veto: '+p.label);
+  render();
+}
+function oppNope(){
+  if (!pending) return; clearTimeout(pending.ot);
+  if (!$('#autoNope').checked || pending.byOpp || pending.nopes%2!==0) return;
+  pending.ot=setTimeout(()=>{
+    if (!pending||pending.nopes%2!==0) return;
+    const a=P[1]; const k=a.hand.findIndex(c=>c.t==='nope'); if(!a.alive||k<0) return;
+    discard.push(a.hand.splice(k,1)[0]); pending.nopes++; log('Przeciwnik A zagrywa Veto!'); showBar(); schedule(); oppNope(); render();
+  },900);
+}
+function playNope(c){
+  you.hand.splice(you.hand.indexOf(c),1); discard.push(c); sel.delete(c.id);
+  pending.nopes++; log('Zagrałeś Veto!'); showBar(); schedule(); oppNope(); render();
+}
+
+// ---------- zagrywanie ----------
+const deadCount = () => P.filter(p=>p!==you&&!p.alive).length;
+const invalidClone = new Set(['clone','nope','zombie','explode','cat1','cat2','cat3','cat4']);
+async function pickOpp(needCards){
+  const c=P.filter(p=>p!==you&&p.alive&&(!needCards||p.hand.length));
+  if (!c.length){ log('Brak odpowiedniego żywego przeciwnika.'); return null; }
+  return c.length===1?c[0]:ask('Wybierz gracza',c.map(p=>({label:p.n,value:p})));
+}
+function precheck(type){
+  if (type==='attackdead'||type==='feed'||type==='grave') if(!deadCount()) return 'Nie ma martwych graczy.';
+  if (type==='clair' && !lastHidden.length) return 'Nikt teraz nie chował Kota-Bomby (użyj przycisku symulacji w panelu).';
+  return null;
+}
+async function playSelected(){
+  const cards=[...sel].map(id=>you.hand.find(c=>c.id===id)).filter(Boolean);
+  sel=new Set();
+  if (!cards.length){ render(); return; }
+  if (pending){
+    if (cards.length===1 && cards[0].t==='nope') playNope(cards[0]); else log('Trwa okno Veto, możesz tylko zagrać Veto!.');
+    render(); return;
+  }
+  if (!you.alive && !cards.every(c=>T[c.t].any)){ log('Martwy gracz może zagrywać tylko karty "w dowolnym momencie".'); render(); return; }
+  if (cards.length>3){ log('Maksymalnie 3 karty.'); render(); return; }
+
+  if (cards.length===1){
+    const c=cards[0]; let type=c.t, eff=null;
+    if (type==='nope'){ log('Nie ma czego blokować.'); render(); return; }
+    if (type==='zombie'){ log('Zombie-Kota zagrywasz tylko zamiast wybuchu (po dobraniu Kota-Bomby).'); render(); return; }
+    if (type==='explode'){ log('Kota-Bomby nie da się zagrać.'); render(); return; }
+    if (isCat(type)){ log('Kot sam nic nie robi. Zaznacz parę lub trójkę.'); render(); return; }
+    if (type==='clone'){
+      const top=discard[discard.length-1]; const base=top&&(top.eff||top.t);
+      if (!base||invalidClone.has(base)){ log('Sobowtór nie ma na kim się wzorować (potrzebna karta pod spodem, nie Sobowtór/Veto/Zombie/kot).'); render(); return; }
+      eff=base; type=base;
+    }
+    const msg=precheck(type); if(msg){ log(msg); render(); return; }
+    you.hand.splice(you.hand.indexOf(c),1); const d=c; if(eff) d.eff=eff; discard.push(d);
+    log('Zagrywasz: '+name(c)+(eff?' (jako '+T[eff].n+')':''));
+    if (T[type].any && !pending) {}
+    queue(T[type].n, ()=>effect(type)); render(); return;
+  }
+  // kombo
+  const non=cards.filter(c=>c.t!=='clone');
+  if (!non.length || new Set(non.map(c=>c.t)).size>1 || non[0].t==='explode'){ log('Kombo: wszystkie karty muszą mieć ten sam tytuł (Sobowtór pasuje do każdej).'); render(); return; }
+  if (non.length<cards.length && cards.some(c=>c.t==='clone') && non.length===0){ render(); return; }
+  const n=cards.length, t=non[0].t;
+  cards.forEach(c=>{ you.hand.splice(you.hand.indexOf(c),1); discard.push(c); });
+  log(`Zagrywasz kombo ${n}x ${T[t].n}`);
+  queue(`kombo ${n}x ${T[t].n}`, async ()=>{
+    const tgt=await pickOpp(true); if(!tgt) return;
+    if (n===2){ const c=tgt.hand.splice(Math.floor(Math.random()*tgt.hand.length),1)[0]; you.hand.push(c); log(`Ukradziono losową kartę od ${tgt.n}: ${name(c)}`); }
+    else {
+      const want=await ask('Nazwij kartę', Object.keys(T).filter(x=>x!=='explode').map(x=>({label:T[x].n,value:x})));
+      const k=tgt.hand.findIndex(c=>c.t===want);
+      if (k<0) log(`${tgt.n} nie ma karty ${T[want].n}. Nic nie dostajesz.`);
+      else { const c=tgt.hand.splice(k,1)[0]; you.hand.push(c); log(`${tgt.n} oddaje: ${name(c)}`); }
+    }
+  });
+  render();
+}
+
+async function effect(type){
+  switch(type){
+    case 'skip': finishTurn(); break;
+    case 'superskip': endAll(); break;
+    case 'attack': oppOwed=(turnsLeft>1?turnsLeft:0)+2; log('Przeciwnik A ma teraz do odegrania tur: '+oppOwed); endAll(); break;
+    case 'attackdead': oppOwed=(turnsLeft>1?turnsLeft:0)+3*deadCount(); log('Przeciwnik A ma teraz do odegrania tur: '+oppOwed); endAll(); break;
+    case 'see': await info('Wierzch talii (1 = następna karta):\n'+deck.slice(0,3).map((c,i)=>(i+1)+'. '+name(c)).join('\n')); break;
+    case 'shufflenow': shuffle(deck); log('Talia przetasowana.'); break;
+    case 'favor': {
+      const t=await pickOpp(true); if(!t) break;
+      const c=t.hand.splice(Math.floor(Math.random()*t.hand.length),1)[0]; you.hand.push(c); log(t.n+' oddaje Ci: '+name(c)); break; }
+    case 'feed': {
+      const dead=P.filter(p=>p!==you&&!p.alive);
+      const d=dead.length===1?dead[0]:await ask('Którego martwego nakarmić?',dead.map(x=>({label:x.n,value:x})));
+      P.filter(p=>p!==you&&p.alive&&p.hand.length).forEach(p=>{ const c=p.hand.splice(Math.floor(Math.random()*p.hand.length),1)[0]; d.hand.push(c); log(p.n+' daje '+d.n+': '+name(c)); }); break; }
+    case 'grave': {
+      let moved=0;
+      P.filter(p=>p!==you&&!p.alive&&p.hand.length).forEach(p=>{ const c=p.hand.splice(Math.floor(Math.random()*p.hand.length),1)[0]; deck.push(c); moved++; log(p.n+' wkłada do talii: '+name(c)); });
+      shuffle(deck); log('Talia przetasowana ('+moved+' kart wróciło).'); break; }
+    case 'clair': {
+      const pos=lastHidden.map(c=>deck.indexOf(c)+1).filter(x=>x>0);
+      await info('Kot(y)-Bomby leżą na pozycjach od wierzchu: '+pos.join(', ')); lastHidden=[]; break; }
+    case 'dig': {
+      if (!deck.length){ log('Talia pusta.'); finishTurn(); break; }
+      const c1=deck.shift();
+      if (c1.t==='explode'){ await handleExplode(c1); finishTurn(); break; }
+      const keep=await ask('Wzięta karta: '+name(c1)+'\nZostawić, czy dobrać następną (a tę odłożyć na wierzch)?',[{label:'Zostaw',value:true},{label:'Dobierz następną',value:false}]);
+      if (keep){ you.hand.push(c1); log('Zostawiasz: '+name(c1)); }
+      else { deck.unshift(c1); const c2=deck.splice(1,1)[0]; if(!c2){ log('Brak następnej karty.'); } else if (c2.t==='explode') await handleExplode(c2); else { you.hand.push(c2); log('Dobrałeś: '+name(c2)); } }
+      finishTurn(); break; }
+  }
+}
+
+// ---------- panel ----------
+function buildSpawn(){
+  $('#spawn').innerHTML = Object.keys(T).map(t=>`<button onclick="spawn('${t}')">${T[t].n}</button>`).join('');
+}
+function spawn(t){
+  const c=mk(t), w=$('#where').value;
+  if (w==='hand') you.hand.push(c);
+  else if (w==='a') P[1].hand.push(c);
+  else if (w==='top') deck.unshift(c);
+  else discard.push(c);
+  log('Spawn: '+T[t].n+' -> '+$('#where').selectedOptions[0].text); render();
+}
+function toggleAlive(i){ const p=P[i]; if(p.alive){ kill(p); log(p.n+' zginął.'); } else { p.alive=true; log(p.n+' ożył.'); } render(); }
+function attackMe(){ turnsLeft=2; log('Test: masz do zagrania 2 tury.'); render(); }
+function oppShuffle(){ if(pending) return; log('Przeciwnik A zagrywa Tasuj.'); queue('Przeciwnik A: Tasuj', ()=>{ shuffle(deck); log('Talia przetasowana przez przeciwnika.'); }, true); }
+function oppZombie(){
+  const dead=P.filter(p=>p!==you&&!p.alive)[0]; const k=[mk('explode')]; if(dead){ dead.alive=true; log(dead.n+' ożył (Zombie przeciwnika).'); k.push(mk('explode')); }
+  k.forEach(c=>deck.splice(Math.floor(Math.random()*(deck.length+1)),0,c)); lastHidden=k;
+  log('Przeciwnik A zagrał Zombie-Kota i schował '+k.length+' Kot(y)-Bomby. Możesz zagrać Jasnowidza.'); render();
+}
+buildSpawn(); setup(); initServer();
+</script>
+</body>
+</html>

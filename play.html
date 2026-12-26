@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Undead Paws</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#15121c;color:#e8e4f0;font-family:Segoe UI,Arial,sans-serif}
+header{padding:10px 12px;background:#241e33;display:flex;justify-content:space-between;align-items:center}
+#conn{font-size:13px}
+.ok{color:#7be495}.bad{color:#ff6b6b}
+.box{padding:16px 14px}
+input{width:100%;font-size:18px;padding:12px;border-radius:8px;border:1px solid #5b46a0;background:#2f2745;color:#fff;margin:8px 0}
+button{background:#5b46a0;color:#fff;border:0;border-radius:8px;padding:14px 18px;font-size:17px;width:100%;margin:6px 0}
+button.ready{background:#2e8b57}
+#err{color:#ff6b6b;font-size:14px;min-height:18px}
+#hand{display:flex;flex-wrap:wrap;gap:8px;padding:8px 12px}
+.card{width:30%;min-width:96px;background:#2f2745;border-radius:8px;padding:3px;text-align:center;font-size:11px}
+.card img{width:100%;aspect-ratio:5/7;object-fit:cover;border-radius:6px;display:block}
+#info{padding:6px 14px;font-size:14px;line-height:1.5}
+.hide{display:none}
+</style>
+</head>
+<body>
+<header><b>Undead Paws</b><span id="conn" class="bad">łączenie…</span></header>
+
+<div id="join" class="box">
+  <div>Wybierz nazwę gracza:</div>
+  <input id="name" maxlength="20" placeholder="np. Mordo" autocomplete="off">
+  <button onclick="join()">Dołącz do lobby</button>
+  <div id="err"></div>
+</div>
+
+<div id="lobby" class="box hide">
+  <div>Jesteś w lobby jako <b id="me"></b> (<span id="slot"></span>).</div>
+  <div style="margin:8px 0;color:#9b93b3">Kliknij Ready, kiedy jesteś gotowy. Host zobaczy Twój status.</div>
+  <button id="readyBtn" onclick="toggleReady()">Ready</button>
+</div>
+
+<div id="game" class="hide">
+  <div id="info"></div>
+  <div id="hand"></div>
+  <div class="box"><button onclick="ping()">Wyślij ping do hosta</button><button onclick="toggleReady()" id="unreadyBtn">Wyjdź ze stołu (Ready wyłączone)</button></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let token = localStorage.getItem('up_token');
+if (!token) { token = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now()); localStorage.setItem('up_token', token); }
+$('name').value = localStorage.getItem('up_name') || '';
+let slot = null, ready = false, es = null, lastView = null;
+
+function show(stage){
+  $('join').classList.toggle('hide', stage !== 'join');
+  $('lobby').classList.toggle('hide', stage !== 'lobby');
+  $('game').classList.toggle('hide', stage !== 'game');
+}
+function stage(){ if (!slot) show('join'); else if (!ready) show('lobby'); else show('game'); if (ready && lastView) render(lastView); updateReadyBtn(); }
+function updateReadyBtn(){ const b = $('readyBtn'); b.textContent = ready ? 'Ready ✓ (kliknij, aby cofnąć)' : 'Ready'; b.className = ready ? 'ready' : ''; }
+
+async function post(url, body){
+  const r = await fetch(url, {method:'POST', body: JSON.stringify(body)});
+  return {ok: r.ok, data: await r.json().catch(()=>({}))};
+}
+async function join(){
+  const name = $('name').value.trim();
+  if (!name){ $('err').textContent = 'Wpisz nazwę.'; return; }
+  const r = await post('/api/join', {token, name});
+  if (!r.ok){ $('err').textContent = r.data.error || 'Błąd'; return; }
+  localStorage.setItem('up_name', name);
+  slot = r.data.slot; ready = r.data.ready;
+  $('me').textContent = name; $('slot').textContent = slot === 'b' ? 'Przeciwnik B' : 'Przeciwnik A';
+  openEvents(); stage();
+}
+async function toggleReady(){
+  const r = await post('/api/ready', {token, ready: !ready});
+  if (r.ok){ ready = r.data.ready; stage(); }
+}
+function openEvents(){
+  if (es) es.close();
+  es = new EventSource('/events?token=' + encodeURIComponent(token));
+  es.onopen = () => { $('conn').textContent = 'połączono'; $('conn').className = 'ok'; };
+  es.onerror = () => { $('conn').textContent = 'brak połączenia, ponawiam…'; $('conn').className = 'bad'; };
+  es.addEventListener('view', e => { lastView = JSON.parse(e.data); if (ready) render(lastView); });
+  es.addEventListener('kicked', () => { slot = null; ready = false; es.close(); stage(); $('conn').textContent = 'wyrzucony z lobby'; });
+}
+function render(v){
+  $('info').innerHTML = `Gracz: <b>${v.name}</b> (${v.alive ? 'żywy' : '<span class="bad">martwy</span>'})<br>` +
+    `Kart w ręce: ${v.hand.length}<br>Talia: ${v.deckCount} kart, odrzucone: ${v.discardCount}`;
+  $('hand').innerHTML = v.hand.map(c => `<div class="card"><img src="/assets/cards/${c.img}.jpg"><div>${c.n}</div></div>`).join('');
+}
+function ping(){
+  post('/api/msg', {token, type:'ping', at: Date.now()}).then(() => {
+    const c = $('conn'), t = c.textContent; c.textContent = 'ping wysłany'; setTimeout(() => { c.textContent = t; }, 1200);
+  });
+}
+// automatyczny powrót do lobby po odświeżeniu strony
+(async () => {
+  const name = localStorage.getItem('up_name');
+  if (!name) { stage(); return; }
+  const r = await post('/api/join', {token, name});
+  if (r.ok){ slot = r.data.slot; ready = r.data.ready; $('me').textContent = name; $('slot').textContent = slot === 'b' ? 'Przeciwnik B' : 'Przeciwnik A'; openEvents(); }
+  stage();
+})();
+</script>
+</body>
+</html>

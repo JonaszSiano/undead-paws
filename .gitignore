@@ -1,0 +1,3 @@
+﻿node_modules/
+# oryginalne grafiki kart nie trafiają do repozytorium ani na publiczny serwer
+assets/cards/

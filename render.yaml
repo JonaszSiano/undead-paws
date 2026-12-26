@@ -1,0 +1,10 @@
+﻿services:
+  - type: web
+    name: undead-paws
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: PUBLIC
+        value: "1"
