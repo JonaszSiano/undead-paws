@@ -8,7 +8,7 @@ const {createGame} = require('./game');
 
 const PORT = process.env.PORT || 3000;
 const ROOT = __dirname;
-const MIME = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.jpg':'image/jpeg','.svg':'image/svg+xml','.webm':'video/webm','.png':'image/png','.css':'text/css','.json':'application/json'};
+const MIME = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.jpg':'image/jpeg','.gif':'image/gif','.svg':'image/svg+xml','.webm':'video/webm','.png':'image/png','.css':'text/css','.json':'application/json'};
 
 const SLOTS = ['a', 'b', 'c', 'd', 'e'];                                  // do 5 graczy
 const mapSlots = f => Object.fromEntries(SLOTS.map(s => [s, f(s)]));

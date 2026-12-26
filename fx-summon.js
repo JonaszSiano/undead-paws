@@ -1,33 +1,23 @@
-// Undead Paws - efekt "przywołanie" (karta Wskrzeszenie). Własny projekt, bez prostokątnego GIF-a:
-// przyciemnienie, pęknięcia w ziemi, wybuch światła (przezroczysty film), słup światła, spory,
-// karta wynurzająca się z ziemi, baner, fala uderzeniowa, błysk i drżenie obrazu.
-// FX.summon({name, by, img, speed, shake, particles, useVideo, shakeTarget}) -> Promise
+// Undead Paws - efekt "przywołanie" (karta Wskrzeszenie).
+// Scena z Twojego GIF-a gra na całym ekranie z miękko rozpływającymi się brzegami (bez prostokąta),
+// na niej leży wycięta poświata (przezroczysty film), do tego słup światła, spory, karta, baner, fala i drżenie.
+// FX.summon({name, by, img, speed, shake, particles, useScene, useGlow, usePillar, feather, shakeTarget}) -> Promise
 (function (g) {
   const FX = g.FX = g.FX || {};
-  const DEF = {name: 'Wskrzeszenie', by: 'Gracz', img: '/assets/cards/zombie.jpg', speed: 1, shake: 14,
-               particles: 90, useVideo: true, video: '/assets/fx/burst.webm', shakeTarget: null};
+  const DEF = {name: 'Wskrzeszenie', by: 'Gracz', img: '/assets/cards/zombie.jpg', speed: 1, shake: 14, particles: 90,
+               useScene: true, useGlow: true, usePillar: true, feather: 55,
+               scene: '/assets/fx/scene.gif', video: '/assets/fx/burst.webm', shakeTarget: null};
+  // obszar wyciętej poświaty względem GIF-a 640x360 (x 83..557, y 178..360)
+  const GLOW = {left: 12.97, top: 49.44, width: 74.06, height: 50.56};
   let current = null;
 
   const mk = (tag, css, parent) => { const e = document.createElement(tag); e.style.cssText = css; if (parent) parent.appendChild(e); return e; };
   const rnd = (a, b) => a + Math.random() * (b - a);
 
-  // poszarpane pęknięcia rozchodzące się od środka (współrzędne viewBox 1000x300)
-  function cracks() {
-    const out = []; const cx = 500, cy = 40;
-    for (let i = 0; i < 11; i++) {
-      let a = (12 + i * (156 / 10) + rnd(-6, 6)) * Math.PI / 180, x = cx, y = cy, d = `M${x} ${y}`;
-      const segs = Math.floor(rnd(5, 9)); let bx = null;
-      for (let s = 0; s < segs; s++) {
-        a += rnd(-0.38, 0.38); const l = rnd(34, 78);
-        x += Math.cos(a) * l * 1.35; y += Math.sin(a) * l * 0.62; d += ` L${x.toFixed(1)} ${y.toFixed(1)}`;
-        if (s === 2) bx = [x, y, a];
-      }
-      out.push(d);
-      if (bx) { let [x2, y2, a2] = bx, d2 = `M${x2.toFixed(1)} ${y2.toFixed(1)}`; a2 += rnd(-0.9, 0.9);
-        for (let s = 0; s < 3; s++) { a2 += rnd(-0.3, 0.3); x2 += Math.cos(a2) * 40; y2 += Math.sin(a2) * 24; d2 += ` L${x2.toFixed(1)} ${y2.toFixed(1)}`; }
-        out.push(d2); }
-    }
-    return out;
+  function preload(o) {
+    const opt = Object.assign({}, DEF, o || {});
+    const im = new Image(); im.src = opt.scene;
+    const v = document.createElement('video'); v.preload = 'auto'; v.src = opt.video;
   }
 
   function summon(opts) {
@@ -46,39 +36,40 @@
     A(dim, [{opacity: 0}, {opacity: 1}], {duration: T(450), easing: 'ease-out'});
     A(vig, [{opacity: 0}, {opacity: 1}], {duration: T(700)});
 
-    // 2) pęknięcia
-    const NS = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('viewBox', '0 0 1000 300');
-    svg.style.cssText = 'position:absolute;left:50%;bottom:4vh;width:86vw;transform:translateX(-50%);filter:drop-shadow(0 0 8px #b6ff3c) drop-shadow(0 0 22px #6bd400);overflow:visible';
-    layer.appendChild(svg);
-    cracks().forEach((d, i) => {
-      const p = document.createElementNS(NS, 'path');
-      p.setAttribute('d', d); p.setAttribute('pathLength', '1'); p.setAttribute('fill', 'none');
-      p.setAttribute('stroke', i % 3 ? '#c8ff5a' : '#f2ffc4'); p.setAttribute('stroke-width', i % 2 ? '3' : '5'); p.setAttribute('stroke-linecap', 'round');
-      p.style.strokeDasharray = '1'; p.style.strokeDashoffset = '1'; svg.appendChild(p);
-      A(p, [{strokeDashoffset: 1}, {strokeDashoffset: 0}], {duration: T(rnd(450, 800)), delay: T(250 + i * 45), easing: 'ease-out'});
-    });
-
-    // 3) przezroczysty film z wybuchem (wycięty z Twojego GIF-a)
+    // 2) scena z GIF-a, miękkie brzegi zamiast prostokąta; na niej poświata dokładnie na wybuchu
+    const mask = `radial-gradient(ellipse 74% 78% at 50% 54%, #000 ${o.feather}%, transparent 100%)`;
+    const scene = mk('div', 'position:absolute;left:50%;top:50%;width:max(100vw,177.78vh);aspect-ratio:16/9;transform:translate(-50%,-50%);opacity:0;' +
+      `-webkit-mask-image:${mask};mask-image:${mask}`, layer);
     let vid = null;
-    if (o.useVideo) {
-      vid = mk('video', 'position:absolute;left:50%;bottom:3vh;width:78vw;transform:translateX(-50%);mix-blend-mode:screen;opacity:0', layer);
+    if (o.useScene) {
+      at(550, () => {
+        const gif = mk('img', 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover', scene);
+        gif.alt = ''; gif.src = o.scene + '?r=' + Date.now();          // nowy adres => animacja GIF-a startuje od początku
+        scene.style.opacity = 1;
+      });
+      A(scene, [{opacity: 0}, {opacity: 1}], {duration: T(500), delay: T(500), easing: 'ease-out'});
+    }
+    if (o.useGlow) {
+      const host = o.useScene ? scene : layer;
+      const pos = o.useScene ? `left:${GLOW.left}%;top:${GLOW.top}%;width:${GLOW.width}%;height:${GLOW.height}%;`
+                             : 'left:50%;bottom:3vh;width:78vw;transform:translateX(-50%);';
+      vid = mk('video', `position:absolute;${pos}mix-blend-mode:screen;opacity:0`, host);
       vid.muted = true; vid.playsInline = true; vid.preload = 'auto'; vid.src = o.video;
-      vid.addEventListener('timeupdate', () => { if (vid.duration && vid.currentTime > vid.duration / 2) vid.playbackRate = 0.7 * o.speed; });
-      at(650, () => { vid.style.opacity = 1; vid.currentTime = 0; vid.playbackRate = o.speed; vid.play().catch(() => {}); });
+      at(600, () => { vid.style.opacity = 1; vid.currentTime = 0; vid.playbackRate = 2.2 * o.speed; vid.play().catch(() => {}); });   // tempo dopasowane do wybuchu w GIF-ie
     }
 
-    // 4) słup światła
-    const pillar = mk('div', 'position:absolute;left:50%;bottom:9vh;width:15vw;height:78vh;transform:translateX(-50%) scaleY(0);transform-origin:50% 100%;' +
-      'background:linear-gradient(to top,rgba(200,255,70,.9),rgba(160,255,40,.35) 55%,rgba(160,255,40,0));filter:blur(9px);mix-blend-mode:screen;opacity:0', layer);
-    A(pillar, [{transform: 'translateX(-50%) scaleY(0)', opacity: 0}, {transform: 'translateX(-50%) scaleY(1)', opacity: .85, offset: .6}, {transform: 'translateX(-50%) scaleY(1.05)', opacity: .55}],
-      {duration: T(1500), delay: T(750), easing: 'ease-out'});
+    // 3) słup światła
+    if (o.usePillar) {
+      const pillar = mk('div', 'position:absolute;left:50%;bottom:9vh;width:15vw;height:78vh;transform:translateX(-50%) scaleY(0);transform-origin:50% 100%;' +
+        'background:linear-gradient(to top,rgba(200,255,70,.9),rgba(160,255,40,.35) 55%,rgba(160,255,40,0));filter:blur(9px);mix-blend-mode:screen;opacity:0', layer);
+      A(pillar, [{transform: 'translateX(-50%) scaleY(0)', opacity: 0}, {transform: 'translateX(-50%) scaleY(1)', opacity: .85, offset: .6}, {transform: 'translateX(-50%) scaleY(1.05)', opacity: .55}],
+        {duration: T(1500), delay: T(750), easing: 'ease-out'});
+    }
 
-    // 5) spory unoszące się z ziemi
+    // 4) spory unoszące się z ziemi
     const cv = mk('canvas', 'position:absolute;inset:0;width:100%;height:100%', layer);
     const W = cv.width = layer.clientWidth || innerWidth, H = cv.height = layer.clientHeight || innerHeight, ctx = cv.getContext('2d');
-    const parts = []; let spawnUntil = 0, t0 = performance.now(), last = t0;
+    const parts = []; let spawnUntil = 0, last = performance.now();
     const spawn = () => parts.push({x: W * 0.5 + rnd(-0.14, 0.14) * W, y: H * 0.88, vx: rnd(-25, 25), vy: -rnd(70, 260), r: rnd(1.5, 4.5), life: 0, max: rnd(1.3, 2.8), c: Math.random() < 0.3 ? '240,255,200' : '190,255,60'});
     at(850, () => { spawnUntil = performance.now() + T(2300); });
     (function loop(now) {
@@ -96,7 +87,7 @@
       }
     })(performance.now());
 
-    // 6) karta wynurzająca się z ziemi
+    // 5) karta wynurzająca się z ziemi
     const card = mk('div', 'position:absolute;left:50%;bottom:22vh;width:min(17vw,230px);aspect-ratio:5/7;transform:translate(-50%,60vh) scale(.5) rotate(-9deg);opacity:0;' +
       'border-radius:12px;overflow:hidden;box-shadow:0 0 30px 6px rgba(190,255,60,.75),0 0 90px 20px rgba(120,220,0,.45);background:#3b3157', layer);
     const im = mk('img', 'width:100%;height:100%;object-fit:cover;display:block', card); im.src = o.img; im.alt = '';
@@ -105,14 +96,14 @@
              {transform: 'translate(-50%,0) scale(1) rotate(0deg)', opacity: 1}], {duration: T(1000), delay: T(1150), easing: 'cubic-bezier(.2,.8,.3,1)'});
     A(card, [{filter: 'brightness(1)'}, {filter: 'brightness(2.6)', offset: .25}, {filter: 'brightness(1)'}], {duration: T(500), delay: T(2000)});
 
-    // 7) baner
+    // 6) baner
     const ban = mk('div', 'position:absolute;left:0;right:0;bottom:9vh;display:flex;justify-content:center;transform:translateX(-120%);opacity:0', layer);
-    const strip = mk('div', 'padding:1.1vh 5vw;background:linear-gradient(90deg,rgba(60,20,110,.0),rgba(60,20,110,.92) 12%,rgba(60,20,110,.92) 88%,rgba(60,20,110,0));text-align:center;border-top:2px solid #c8ff5a;border-bottom:2px solid #c8ff5a', ban);
+    const strip = mk('div', 'padding:1.1vh 5vw;background:linear-gradient(90deg,rgba(60,20,110,0),rgba(60,20,110,.92) 12%,rgba(60,20,110,.92) 88%,rgba(60,20,110,0));text-align:center;border-top:2px solid #c8ff5a;border-bottom:2px solid #c8ff5a', ban);
     mk('div', 'font-size:1.9vh;color:#c8ff5a;letter-spacing:.35em;text-transform:uppercase', strip).textContent = o.by + ' przywołuje';
     mk('div', 'font-size:5.6vh;font-weight:800;color:#fff;letter-spacing:.14em;text-transform:uppercase;text-shadow:0 0 18px #b6ff3c', strip).textContent = o.name;
     A(ban, [{transform: 'translateX(-120%)', opacity: 0}, {transform: 'translateX(0)', opacity: 1}], {duration: T(450), delay: T(1700), easing: 'cubic-bezier(.2,.9,.3,1)'});
 
-    // 8) kulminacja: fala uderzeniowa, błysk, drżenie
+    // 7) kulminacja: fala uderzeniowa, błysk, drżenie
     const ring = mk('div', 'position:absolute;left:50%;bottom:26vh;width:10vw;aspect-ratio:1;border-radius:50%;border:.7vw solid #d8ff7a;transform:translate(-50%,50%) scale(.2);opacity:0;box-shadow:0 0 30px #b6ff3c', layer);
     A(ring, [{transform: 'translate(-50%,50%) scale(.2)', opacity: .95}, {transform: 'translate(-50%,50%) scale(11)', opacity: 0}], {duration: T(900), delay: T(2000), easing: 'ease-out'});
     const flash = mk('div', 'position:absolute;inset:0;background:radial-gradient(circle at 50% 70%,#f6ffd8 0%,#b6ff3c 38%,rgba(182,255,60,0) 72%);opacity:0', layer);
@@ -120,9 +111,9 @@
     const target = o.shakeTarget || document.body;
     const shakeFrames = n => Array.from({length: n}, (_, i) => { const f = 1 - i / n, a = o.shake * f; return {transform: `translate(${rnd(-a, a).toFixed(1)}px,${rnd(-a, a).toFixed(1)}px)`}; }).concat([{transform: 'none'}]);
     at(2000, () => { const a = target.animate(shakeFrames(18), {duration: T(520), easing: 'linear'}); anims.push(a); });
-    at(700, () => { const a = target.animate(shakeFrames(40).map(f => ({transform: f.transform})), {duration: T(1300), easing: 'linear'}); anims.push(a); });   // lekkie drżenie podczas wybuchu
+    at(700, () => { const a = target.animate(shakeFrames(40), {duration: T(1300), easing: 'linear'}); anims.push(a); });
 
-    // 9) wygaszenie i sprzątanie
+    // 8) wygaszenie i sprzątanie
     const TOTAL = 4300;
     at(TOTAL - 800, () => A(layer, [{opacity: 1}, {opacity: 0}], {duration: T(800), easing: 'ease-in'}));
     const done = new Promise(res => { resolveFn = res; });
@@ -137,6 +128,7 @@
     return done;
   }
   FX.summon = summon;
+  FX.summonPreload = preload;
   FX.summonStop = () => { if (current) current.cancel(); };
   FX.SUMMON_DEFAULTS = DEF;
 })(typeof window !== 'undefined' ? window : globalThis);
