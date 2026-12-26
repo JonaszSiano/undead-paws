@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pl">
 <head>
 <meta charset="utf-8">
@@ -6,21 +6,39 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#15121c;color:#e8e4f0;font-family:Segoe UI,Arial,sans-serif}
-header{padding:10px 12px;background:#241e33;display:flex;justify-content:space-between;align-items:center}
-#conn{font-size:13px}
-.ok{color:#7be495}.bad{color:#ff6b6b}
+body{margin:0;background:#15121c;color:#e8e4f0;font-family:Segoe UI,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+header{padding:8px 12px;background:#241e33;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
+#conn{font-size:12px}
+.ok{color:#7be495}.bad{color:#ff6b6b}.dim{color:#9b93b3}
 .box{padding:16px 14px}
 input{width:100%;font-size:18px;padding:12px;border-radius:8px;border:1px solid #5b46a0;background:#2f2745;color:#fff;margin:8px 0}
-button{background:#5b46a0;color:#fff;border:0;border-radius:8px;padding:14px 18px;font-size:17px;width:100%;margin:6px 0}
+button{background:#5b46a0;color:#fff;border:0;border-radius:8px;padding:12px 16px;font-size:16px;width:100%;margin:5px 0}
 button.ready{background:#2e8b57}
-#err{color:#ff6b6b;font-size:14px;min-height:18px}
-#hand{display:flex;flex-wrap:wrap;gap:8px;padding:8px 12px}
-.card{width:30%;min-width:96px;background:#2f2745;border-radius:8px;padding:3px;text-align:center;font-size:11px}
-.card img{width:100%;aspect-ratio:5/7;object-fit:cover;border-radius:6px;display:block}
-#info{padding:6px 14px;font-size:14px;line-height:1.5}
+button.red{background:#7a2b3a}
+button:disabled{opacity:.4}
 .hide{display:none}
-.dim{color:#9b93b3}
+#err,#gerr{color:#ff6b6b;font-size:14px;min-height:18px}
+#tbl{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px}
+.pl{background:#2f2745;border-radius:14px;padding:4px 10px;font-size:13px}
+.pl.cur{outline:2px solid #ffd166}
+.pl.dead{opacity:.45;text-decoration:line-through}
+#mid{display:flex;gap:14px;align-items:center;padding:4px 12px}
+#disc{width:70px;height:98px;border-radius:6px;overflow:hidden;background:#3b3157;border:2px solid #7a6aa8;flex:0 0 auto}
+#disc img{width:100%;height:100%;object-fit:cover}
+#turn{font-size:14px;line-height:1.5}
+#pend{margin:6px 12px;padding:8px;border-radius:8px;background:#4a3b12;color:#ffd166;font-size:14px}
+#log{margin:6px 12px;font-size:12px;color:#bdb5d1;max-height:92px;overflow:auto;background:#120f19;padding:6px;border-radius:6px}
+#hand{display:flex;flex-wrap:wrap;gap:8px;padding:8px 10px 130px}
+.card{width:30%;min-width:92px;background:#2f2745;border:3px solid transparent;border-radius:8px;padding:2px;text-align:center;font-size:11px}
+.card img{width:100%;aspect-ratio:5/7;object-fit:cover;border-radius:6px;display:block}
+.card.sel{border-color:#ffd166;transform:translateY(-4px)}
+#bar{position:fixed;bottom:0;left:0;right:0;background:#241e33;padding:8px 10px;border-top:1px solid #3a3150;z-index:6}
+#bar .row{display:flex;gap:8px}
+#bar button{margin:2px 0}
+#modal{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;z-index:9;padding:16px}
+#modal .in{background:#2a2240;border:1px solid #7a6aa8;border-radius:10px;padding:16px;width:100%;max-width:420px;text-align:center}
+#modal p{white-space:pre-line}
+#over{margin:10px 12px;padding:12px;background:#2e8b57;border-radius:8px;text-align:center;font-size:18px}
 </style>
 </head>
 <body>
@@ -35,100 +53,182 @@ button.ready{background:#2e8b57}
 </div>
 
 <div id="lobby" class="box hide">
-  <div>Jesteś w lobby jako <b id="me"></b> (<span id="slot"></span>).</div>
-  <div style="margin:8px 0;color:#9b93b3">Kliknij Ready, kiedy jesteś gotowy. Host zobaczy Twój status.</div>
+  <div>Jesteś w lobby jako <b id="me"></b>.</div>
+  <div class="dim" style="margin:8px 0">Kliknij Ready. Gdy wszyscy są gotowi, ktokolwiek klika „Start gry”.</div>
   <button id="readyBtn" onclick="toggleReady()">Ready</button>
-  <button onclick="leave()" style="background:#7a2b3a">Wyjdź z lobby</button>
-  <div id="who2" style="margin-top:14px;font-size:14px"></div>
+  <button onclick="startGame()">Start gry</button>
+  <button class="red" onclick="leave()">Wyjdź z lobby</button>
+  <div id="lerr" class="bad" style="min-height:18px"></div>
+  <div id="who2" style="margin-top:10px;font-size:14px"></div>
 </div>
 
 <div id="game" class="hide">
-  <div id="info"></div>
+  <div id="tbl"></div>
+  <div id="mid">
+    <div id="disc"></div>
+    <div id="turn"></div>
+  </div>
+  <div id="over" class="hide"></div>
+  <div id="pend" class="hide"></div>
+  <div id="log"></div>
   <div id="hand"></div>
-  <div class="box"><button onclick="ping()">Wyślij ping do hosta</button><button onclick="toggleReady()" id="unreadyBtn">Wyjdź ze stołu (Ready wyłączone)</button></div>
+  <div id="bar">
+    <div id="gerr"></div>
+    <div class="row">
+      <button id="playBtn" onclick="playSel()">Zagraj zaznaczone</button>
+      <button id="drawBtn" onclick="drawEnd()">Dobierz i zakończ turę</button>
+    </div>
+    <button id="endBtn" class="red hide" onclick="endGame()">Zakończ grę (powrót do lobby)</button>
+  </div>
 </div>
+<div id="modal"><div class="in" id="modalin"></div></div>
 
 <script>
 const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let token = localStorage.getItem('up_token');
 if (!token) { token = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now()); localStorage.setItem('up_token', token); }
 $('name').value = localStorage.getItem('up_name') || '';
-let slot = null, ready = false, es = null, lastView = null;
+let slot = null, ready = false, es = null, v = null, selected = new Set(), lastPromptId = 0, pendTimer = null;
 
-function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-function drawWho(p){
-  const rows = ['a','b'].map(s => {
-    const d = p[s];
-    if (!d) return `<div class="dim">Miejsce ${s === 'a' ? 1 : 2}: wolne</div>`;
-    const st = !d.online ? 'offline' : d.ready ? '<span class="ok">READY</span>' : 'nie gotowy';
-    return `<div><b>${esc(d.name)}</b> - ${st}</div>`;
-  }).join('');
-  const html = '<div style="color:#9b93b3;margin-bottom:4px">Przy stole:</div>' + rows;
-  $('who').innerHTML = html; $('who2').innerHTML = html;
-}
 // ping co 4-6 min (losowo), dopóki strona jest otwarta
 (function keepAlive(){ setTimeout(() => { fetch('/api/ping').catch(()=>{}); keepAlive(); }, (4 + Math.random() * 2) * 60000); })();
-const watch = new EventSource('/lobby-events');
-watch.addEventListener('presence', e => drawWho(JSON.parse(e.data)));
-async function leave(){
-  await post('/api/leave', {token});
-  if (es) es.close();
-  slot = null; ready = false; lastView = null; stage();
-  $('conn').textContent = 'wyszedłeś z lobby'; $('conn').className = 'bad';
+
+async function post(url, body){
+  try {
+    const r = await fetch(url, {method:'POST', body: JSON.stringify(body)});
+    return {ok: r.ok, data: await r.json().catch(()=>({}))};
+  } catch (e) { return {ok:false, data:{error:'Brak połączenia z serwerem.'}}; }
 }
 function show(stage){
   $('join').classList.toggle('hide', stage !== 'join');
   $('lobby').classList.toggle('hide', stage !== 'lobby');
   $('game').classList.toggle('hide', stage !== 'game');
 }
-function stage(){ if (!slot) show('join'); else if (!ready) show('lobby'); else show('game'); if (ready && lastView) render(lastView); updateReadyBtn(); }
-function updateReadyBtn(){ const b = $('readyBtn'); b.textContent = ready ? 'Ready ✓ (kliknij, aby cofnąć)' : 'Ready'; b.className = ready ? 'ready' : ''; }
-
-async function post(url, body){
-  const r = await fetch(url, {method:'POST', body: JSON.stringify(body)});
-  return {ok: r.ok, data: await r.json().catch(()=>({}))};
+function stage(){
+  if (!slot) show('join');
+  else if (v && v.game) { show('game'); renderGame(); }
+  else show('lobby');
+  const b = $('readyBtn'); b.textContent = ready ? 'Ready ✓ (kliknij, aby cofnąć)' : 'Ready'; b.className = ready ? 'ready' : '';
 }
+
+// ---------- lobby ----------
 async function join(){
   const name = $('name').value.trim();
   if (!name){ $('err').textContent = 'Wpisz nazwę.'; return; }
   const r = await post('/api/join', {token, name});
   if (!r.ok){ $('err').textContent = r.data.error || 'Błąd'; return; }
   localStorage.setItem('up_name', name);
-  slot = r.data.slot; ready = r.data.ready;
-  $('me').textContent = name; $('slot').textContent = slot === 'b' ? 'Przeciwnik B' : 'Przeciwnik A';
+  slot = r.data.slot; ready = r.data.ready; $('me').textContent = r.data.name || name;
   openEvents(); stage();
 }
 async function toggleReady(){
   const r = await post('/api/ready', {token, ready: !ready});
-  if (r.ok){ ready = r.data.ready; stage(); }
+  if (r.ok){ ready = r.data.ready; $('lerr').textContent = ''; stage(); } else $('lerr').textContent = r.data.error || '';
 }
+async function startGame(){
+  const r = await post('/api/act', {token, type:'start'});
+  $('lerr').textContent = r.ok ? '' : (r.data.error || 'Błąd');
+}
+async function leave(){
+  const r = await post('/api/leave', {token});
+  if (!r.ok){ $('lerr').textContent = r.data.error || ''; return; }
+  if (es) es.close();
+  slot = null; ready = false; v = null; stage();
+  $('conn').textContent = 'wyszedłeś z lobby'; $('conn').className = 'bad';
+}
+async function endGame(){ await post('/api/act', {token, type:'endgame'}); }
+
 function openEvents(){
   if (es) es.close();
   es = new EventSource('/events?token=' + encodeURIComponent(token));
   es.onopen = () => { $('conn').textContent = 'połączono'; $('conn').className = 'ok'; };
   es.onerror = () => { $('conn').textContent = 'brak połączenia, ponawiam…'; $('conn').className = 'bad'; };
-  es.addEventListener('view', e => { lastView = JSON.parse(e.data); if (ready) render(lastView); });
-  es.addEventListener('kicked', () => { slot = null; ready = false; es.close(); stage(); $('conn').textContent = 'wyrzucony z lobby'; });
+  es.addEventListener('view', e => { v = JSON.parse(e.data); v.recvAt = Date.now(); if (v.game) { selected = new Set([...selected].filter(id => v.me && v.me.hand.some(c => c.id === id))); } stage(); });
+  es.addEventListener('ended', () => { v = null; ready = false; selected = new Set(); lastPromptId = 0; $('modal').style.display = 'none'; stage(); });
+  es.addEventListener('kicked', () => { slot = null; ready = false; v = null; es.close(); stage(); $('conn').textContent = 'wyrzucony z lobby'; });
 }
-function render(v){
-  $('info').innerHTML = `Gracz: <b>${v.name}</b> (${v.alive ? 'żywy' : '<span class="bad">martwy</span>'})<br>` +
-    `Kart w ręce: ${v.hand.length}<br>Talia: ${v.deckCount} kart, odrzucone: ${v.discardCount}`;
-  $('hand').innerHTML = v.hand.map(c => `<div class="card"><img src="/assets/cards/${c.img}.jpg"><div>${c.n}</div></div>`).join('');
+
+// lista przy stole (lobby)
+function drawWho(p){
+  const rows = Object.keys(p).map((s, i) => {
+    const d = p[s];
+    if (!d) return `<div class="dim">Miejsce ${i + 1}: wolne</div>`;
+    const st = !d.online ? 'offline' : d.ready ? '<span class="ok">READY</span>' : 'nie gotowy';
+    return `<div><b>${esc(d.name)}</b> - ${st}</div>`;
+  }).join('');
+  const html = '<div class="dim" style="margin-bottom:4px">Przy stole:</div>' + rows;
+  $('who').innerHTML = html; $('who2').innerHTML = html;
 }
-function ping(){
-  post('/api/msg', {token, type:'ping', at: Date.now()}).then(() => {
-    const c = $('conn'), t = c.textContent; c.textContent = 'ping wysłany'; setTimeout(() => { c.textContent = t; }, 1200);
-  });
+const watch = new EventSource('/lobby-events');
+watch.addEventListener('presence', e => drawWho(JSON.parse(e.data)));
+
+// ---------- gra ----------
+function renderGame(){
+  if (!v || !v.game) return;
+  $('tbl').innerHTML = v.players.map(p => `<span class="pl ${p.alive ? '' : 'dead'} ${p.cur ? 'cur' : ''}">${esc(p.name)} · ${p.count}</span>`).join('');
+  $('disc').innerHTML = v.discardTop ? `<img src="/assets/cards/${v.discardTop.img}.jpg" alt="">` : '';
+  const turnTxt = v.over ? '' : (v.yourTurn ? '<b class="ok">Twoja tura</b>' : `Tura: <b>${esc(v.cur)}</b>`) + (v.turnsLeft > 1 ? ` (zostało tur: ${v.turnsLeft})` : '');
+  $('turn').innerHTML = `${turnTxt}<br>Talia: ${v.deckCount} · odrzucone: ${v.discardCount}` + (v.discardTop ? `<br>Wierzch: ${esc(v.discardTop.n)}` : '') +
+    (v.me && !v.me.alive ? '<br><b class="bad">Jesteś martwy</b>' : '') + (v.waitingOn && !v.prompt ? `<br class="dim"><span class="dim">Czekamy na: ${esc(v.waitingOn)}</span>` : '');
+  $('log').innerHTML = v.log.slice(-8).map(esc).join('<br>');
+  $('log').scrollTop = $('log').scrollHeight;
+  $('over').classList.toggle('hide', !v.over);
+  if (v.over) $('over').textContent = `Koniec gry! Wygrywa ${v.winner}.`;
+  $('endBtn').classList.toggle('hide', false);
+
+  const hand = v.me ? v.me.hand : [];
+  $('hand').innerHTML = hand.map(c => `<div class="card ${selected.has(c.id) ? 'sel' : ''}" onclick="sel(${c.id})"><img src="/assets/cards/${c.img}.jpg" alt=""><div>${esc(c.n)}</div></div>`).join('');
+
+  // okno Veto
+  const pe = $('pend');
+  clearInterval(pendTimer);
+  if (v.pending) {
+    const hasNope = hand.find(c => c.t === 'nope');
+    const upd = () => {
+      const left = Math.max(0, v.pending.msLeft - (Date.now() - v.recvAt));
+      pe.innerHTML = `${esc(v.pending.by)}: <b>${esc(v.pending.label)}</b> - ${v.pending.active ? 'aktywna' : '<span class="bad">ZABLOKOWANA</span>'} (${(left / 1000).toFixed(1)} s)` +
+        (hasNope && v.me.alive ? `<button onclick="vetoNow(${hasNope.id})" style="margin-top:6px">Zagraj Veto!</button>` : '');
+    };
+    v.recvAt = v.recvAt || Date.now();
+    pe.classList.remove('hide'); upd(); pendTimer = setInterval(upd, 200);
+  } else pe.classList.add('hide');
+
+  $('drawBtn').disabled = !(v.yourTurn && !v.pending && !v.prompt && !v.over);
+  $('playBtn').disabled = v.over;
+
+  // pytania
+  if (v.prompt) { if (v.prompt.id !== lastPromptId) { lastPromptId = v.prompt.id; showPrompt(v.prompt); } }
+  else { lastPromptId = 0; $('modal').style.display = 'none'; }
+}
+function sel(id){ if (selected.has(id)) selected.delete(id); else selected.add(id); renderGame(); }
+async function playSel(){
+  if (!selected.size){ err('Zaznacz kartę.'); return; }
+  const r = await post('/api/act', {token, type:'play', ids:[...selected]});
+  if (!r.ok) err(r.data.error || 'Nie można zagrać.'); else { selected = new Set(); err(''); }
+}
+async function vetoNow(id){ const r = await post('/api/act', {token, type:'play', ids:[id]}); if (!r.ok) err(r.data.error); }
+async function drawEnd(){ const r = await post('/api/act', {token, type:'draw'}); err(r.ok ? '' : (r.data.error || '')); }
+function err(m){ $('gerr').textContent = m; if (m) setTimeout(() => { if ($('gerr').textContent === m) $('gerr').textContent = ''; }, 4000); }
+function showPrompt(pr){
+  const m = $('modal'), i = $('modalin');
+  i.innerHTML = `<p>${esc(pr.text)}</p>`;
+  const send = value => { m.style.display = 'none'; post('/api/act', {token, type:'answer', value}); };
+  if (pr.kind === 'choose') pr.options.forEach((label, k) => { const b = document.createElement('button'); b.textContent = label; b.onclick = () => send(k); i.appendChild(b); });
+  else if (pr.kind === 'number') {
+    const inp = document.createElement('input'); inp.type = 'number'; inp.min = pr.min; inp.max = pr.max; inp.value = pr.min; i.appendChild(inp);
+    const b = document.createElement('button'); b.textContent = 'OK'; b.onclick = () => send(inp.value); i.appendChild(b);
+  } else { const b = document.createElement('button'); b.textContent = 'OK'; b.onclick = () => send(1); i.appendChild(b); }
+  m.style.display = 'flex';
 }
 // automatyczny powrót do lobby po odświeżeniu strony
 (async () => {
   const name = localStorage.getItem('up_name');
   if (!name) { stage(); return; }
   const r = await post('/api/join', {token, name});
-  if (r.ok){ slot = r.data.slot; ready = r.data.ready; $('me').textContent = name; $('slot').textContent = slot === 'b' ? 'Przeciwnik B' : 'Przeciwnik A'; openEvents(); }
+  if (r.ok){ slot = r.data.slot; ready = r.data.ready; $('me').textContent = r.data.name || name; openEvents(); }
   stage();
 })();
 </script>
 </body>
 </html>
-

@@ -1,20 +1,23 @@
-﻿// Undead Paws - serwer lobby: pliki statyczne, jeden QR, dołączanie (nazwa + Ready), SSE.
+// Undead Paws - serwer: lobby (QR, nazwa, Ready), gra serwerowa, SSE, pliki statyczne.
 const http = require('http');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const QRCode = require('qrcode');
+const {createGame} = require('./game');
 
 const PORT = process.env.PORT || 3000;
 const ROOT = __dirname;
 const MIME = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.jpg':'image/jpeg','.svg':'image/svg+xml','.png':'image/png','.css':'text/css','.json':'application/json'};
 
-const SLOTS = ['a', 'b'];                       // miejsca przy stole (Przeciwnik A, B)
-const lobby = {a: null, b: null};               // {token, name, ready}
-const phones = {a: new Set(), b: new Set()};    // otwarte strumienie SSE
-const views = {a: null, b: null};               // ostatni widok gracza
+const SLOTS = ['a', 'b', 'c', 'd', 'e'];                                  // do 5 graczy
+const mapSlots = f => Object.fromEntries(SLOTS.map(s => [s, f(s)]));
+const lobby = mapSlots(() => null);                // {token, name, ready}
+const phones = mapSlots(() => new Set());          // strumienie SSE graczy
+const views = mapSlots(() => null);                // widoki z trybu sandbox (host)
 const hostClients = new Set();
-const watchers = new Set();                     // publiczny podgląd lobby (status.html, telefony)
+const watchers = new Set();                        // publiczny podgląd (status.html, telefony)
+let game = null;
 
 function lanIps() {
   const out = [];
@@ -28,11 +31,19 @@ function lanIps() {
   return out;
 }
 const sse = (res, event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-const presence = () => Object.fromEntries(SLOTS.map(s => [s, lobby[s]
-  ? {name: lobby[s].name, ready: lobby[s].ready, online: phones[s].size > 0} : null]));
+const presence = () => mapSlots(s => lobby[s]
+  ? {name: lobby[s].name, ready: lobby[s].ready, online: phones[s].size > 0} : null);
 const pushHost = (event, data) => hostClients.forEach(r => sse(r, event, data));
 const pushPresence = () => { pushHost('presence', presence()); watchers.forEach(r => sse(r, 'presence', presence())); };
 const slotOf = token => SLOTS.find(s => lobby[s] && lobby[s].token === token);
+const gameRunning = () => game && !game.state.over;
+
+function broadcast() {                               // wyślij aktualny stan gry wszystkim
+  if (!game) return;
+  SLOTS.forEach(s => phones[s].forEach(r => sse(r, 'view', game.viewFor(s))));
+  const table = game.viewFor(null);
+  watchers.forEach(r => sse(r, 'table', table));
+}
 
 function readBody(req) {
   return new Promise((resolve, reject) => {
@@ -45,6 +56,32 @@ const publicBase = req => `${(req.headers['x-forwarded-proto'] || 'https').split
 const baseUrl = () => { const ips = lanIps(); return `http://${ips.length ? ips[0].address : 'localhost'}:${PORT}`; };
 const json = (res, code, obj) => { res.statusCode = code; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(obj)); };
 
+function handleAct(s, b) {
+  if (b.type === 'start') {
+    if (gameRunning()) return {ok: false, error: 'Gra już trwa.'};
+    const entries = SLOTS.filter(x => lobby[x]).map(x => ({slot: x, name: lobby[x].name, ready: lobby[x].ready}));
+    if (entries.length < 2) return {ok: false, error: 'Potrzeba co najmniej 2 graczy.'};
+    const nr = entries.filter(e => !e.ready);
+    if (nr.length) return {ok: false, error: 'Nie są gotowi: ' + nr.map(e => e.name).join(', ') + '.'};
+    if (game) game.destroy();
+    game = createGame(entries, broadcast);
+    console.log('[game] start: ' + entries.map(e => e.name).join(', '));
+    broadcast();
+    return {ok: true};
+  }
+  if (b.type === 'endgame') {
+    if (game) game.destroy();
+    game = null;
+    SLOTS.forEach(x => { if (lobby[x]) lobby[x].ready = false; phones[x].forEach(r => sse(r, 'ended', {})); });
+    watchers.forEach(r => sse(r, 'ended', {}));
+    pushPresence();
+    console.log('[game] zakończona, powrót do lobby');
+    return {ok: true};
+  }
+  if (!game) return {ok: false, error: 'Gra nie trwa.'};
+  return game.act(s, b);
+}
+
 const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   const token = u.searchParams.get('token');
@@ -55,8 +92,10 @@ const server = http.createServer(async (req, res) => {
   if (viaProxy && HOST_ONLY.includes(u.pathname)) { res.statusCode = 403; return res.end('host only'); }
 
   if (u.pathname === '/api/info') return json(res, 200, {base: baseUrl(), ips: lanIps(), presence: presence()});
+  if (u.pathname === '/api/ping') return json(res, 200, {ok: true, t: Date.now()});
+  if (u.pathname === '/api/lobby') return json(res, 200, presence());
 
-  if (u.pathname === '/qr') {                       // jeden QR do lobby
+  if (u.pathname === '/qr') {
     const png = await QRCode.toBuffer(`${viaProxy ? publicBase(req) : baseUrl()}/play.html`, {width: 260, margin: 1});
     res.setHeader('Content-Type', 'image/png');
     res.setHeader('Cache-Control', 'no-store');
@@ -69,35 +108,30 @@ const server = http.createServer(async (req, res) => {
     req.on('close', () => hostClients.delete(res));
     return;
   }
-  if (u.pathname === '/lobby-events') {            // publiczny podgląd (bez tokena)
+  if (u.pathname === '/lobby-events') {
     res.writeHead(200, {'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive'});
     watchers.add(res);
     sse(res, 'presence', presence());
+    if (game) sse(res, 'table', game.viewFor(null));
     req.on('close', () => watchers.delete(res));
     return;
   }
-  if (u.pathname === '/api/lobby') return json(res, 200, presence());
-  if (u.pathname === '/api/ping') return json(res, 200, {ok: true, t: Date.now()});
-  if (u.pathname === '/api/leave' && req.method === 'POST') {
-    try {
-      const b = await readBody(req);
-      const s = slotOf(String(b.token || ''));
-      if (s) { console.log(`[leave] ${lobby[s].name}`); phones[s].forEach(r => { sse(r, 'kicked', {}); r.end(); }); phones[s].clear(); lobby[s] = null; views[s] = null; pushPresence(); }
-      return json(res, 200, {ok: true});
-    } catch (e) { return json(res, 400, {error: 'bad'}); }
-  }  if (u.pathname === '/api/join' && req.method === 'POST') {
+  if (u.pathname === '/api/join' && req.method === 'POST') {
     try {
       const b = await readBody(req);
       const tk = String(b.token || '').slice(0, 64);
       const name = String(b.name || '').trim().slice(0, 20);
       if (!tk || !name) return json(res, 400, {error: 'Podaj nazwę gracza.'});
       let s = slotOf(tk);
-      if (!s) s = SLOTS.find(x => !lobby[x]);
+      if (!s) {
+        if (gameRunning()) return json(res, 409, {error: 'Gra już trwa. Poczekaj na następną partię.'});
+        s = SLOTS.find(x => !lobby[x]);
+      }
       if (!s) return json(res, 409, {error: 'Stół jest pełny.'});
-      lobby[s] = {token: tk, name, ready: lobby[s] ? lobby[s].ready : false};
-      console.log(`[join] ${name} -> ${s.toUpperCase()}`);
+      lobby[s] = {token: tk, name: gameRunning() ? lobby[s].name : name, ready: lobby[s] ? lobby[s].ready : false};
+      console.log(`[join] ${lobby[s].name} -> ${s.toUpperCase()}`);
       pushPresence();
-      return json(res, 200, {slot: s, ready: lobby[s].ready});
+      return json(res, 200, {slot: s, ready: lobby[s].ready, name: lobby[s].name});
     } catch (e) { return json(res, 400, {error: 'bad'}); }
   }
   if (u.pathname === '/api/ready' && req.method === 'POST') {
@@ -105,36 +139,55 @@ const server = http.createServer(async (req, res) => {
       const b = await readBody(req);
       const s = slotOf(String(b.token || ''));
       if (!s) return json(res, 403, {error: 'Najpierw dołącz.'});
+      if (gameRunning()) return json(res, 409, {error: 'Gra już trwa.'});
       lobby[s].ready = !!b.ready;
       console.log(`[ready] ${lobby[s].name} = ${lobby[s].ready}`);
       pushPresence();
-      if (views[s]) phones[s].forEach(r => sse(r, 'view', views[s]));
       return json(res, 200, {ready: lobby[s].ready});
     } catch (e) { return json(res, 400, {error: 'bad'}); }
   }
-  if (u.pathname === '/events') {                   // telefon (po dołączeniu)
+  if (u.pathname === '/api/leave' && req.method === 'POST') {
+    try {
+      const b = await readBody(req);
+      const s = slotOf(String(b.token || ''));
+      if (s && gameRunning()) return json(res, 409, {error: 'Gra trwa. Najpierw zakończ grę.'});
+      if (s) { console.log(`[leave] ${lobby[s].name}`); phones[s].forEach(r => { sse(r, 'kicked', {}); r.end(); }); phones[s].clear(); lobby[s] = null; views[s] = null; pushPresence(); }
+      return json(res, 200, {ok: true});
+    } catch (e) { return json(res, 400, {error: 'bad'}); }
+  }
+  if (u.pathname === '/events') {
     const s = slotOf(token);
     if (!s) { res.statusCode = 403; return res.end('join first'); }
     res.writeHead(200, {'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive'});
     phones[s].add(res);
     sse(res, 'hello', {slot: s, name: lobby[s].name, ready: lobby[s].ready});
-    if (views[s]) sse(res, 'view', views[s]);
+    if (game) sse(res, 'view', game.viewFor(s)); else if (views[s]) sse(res, 'view', views[s]);
     pushPresence();
     console.log(`[+] ${lobby[s].name} (${s.toUpperCase()}) online`);
     req.on('close', () => { phones[s].delete(res); pushPresence(); console.log(`[-] ${s.toUpperCase()} offline`); });
     return;
   }
-  if (u.pathname === '/api/host/state' && req.method === 'POST') {
+  if (u.pathname === '/api/act' && req.method === 'POST') {
+    try {
+      const b = await readBody(req);
+      const s = slotOf(String(b.token || ''));
+      if (!s) return json(res, 403, {ok: false, error: 'Najpierw dołącz.'});
+      const r = handleAct(s, b);
+      return json(res, r.ok ? 200 : 400, r);
+    } catch (e) { return json(res, 400, {ok: false, error: 'bad'}); }
+  }
+  if (u.pathname === '/api/host/state' && req.method === 'POST') {   // sandbox hosta
     try {
       const body = await readBody(req);
       for (const s of SLOTS) if (body.views && body.views[s]) {
         views[s] = body.views[s];
-        phones[s].forEach(r => sse(r, 'view', views[s]));
+        if (!game) phones[s].forEach(r => sse(r, 'view', views[s]));
       }
       return res.end('ok');
     } catch (e) { res.statusCode = 400; return res.end('bad'); }
   }
-  if (u.pathname === '/api/host/reset' && req.method === 'POST') {   // wyczyść lobby
+  if (u.pathname === '/api/host/reset' && req.method === 'POST') {
+    if (game) { game.destroy(); game = null; }
     for (const s of SLOTS) { lobby[s] = null; phones[s].forEach(r => { sse(r, 'kicked', {}); r.end(); }); phones[s].clear(); }
     pushPresence();
     return res.end('ok');
@@ -149,14 +202,14 @@ const server = http.createServer(async (req, res) => {
     } catch (e) { res.statusCode = 400; return res.end('bad'); }
   }
 
-  // pliki statyczne
-  // Publiczny dostęp (tunel/hosting) albo PUBLIC=1: zamiast grafik kart serwujemy własne placeholdery.
+  // pliki statyczne; dla wejść publicznych zamiast grafik kart serwujemy własne placeholdery
   const publicMode = process.env.PUBLIC === '1' || viaProxy;
   let p = u.pathname === '/' ? '/index.html' : decodeURIComponent(u.pathname);
   const m = p.match(/^\/assets\/cards\/([a-z0-9_-]+)\.jpg$/i);
   if (publicMode && m) p = `/assets/placeholders/${m[1]}.svg`;
   const file = path.normalize(path.join(ROOT, p));
-  if (!file.startsWith(ROOT) || file.includes('node_modules') || file.endsWith('server.js') || file.endsWith('gen-placeholders.js')) { res.statusCode = 403; return res.end('no'); }
+  const blocked = ['server.js', 'game.js', 'gen-placeholders.js', 'package.json', 'package-lock.json', 'render.yaml'];
+  if (!file.startsWith(ROOT) || file.includes('node_modules') || file.includes(path.sep + '.git') || blocked.includes(path.basename(file))) { res.statusCode = 403; return res.end('no'); }
   fs.readFile(file, (err, data) => {
     if (err) { res.statusCode = 404; return res.end('404'); }
     res.setHeader('Content-Type', MIME[path.extname(file)] || 'application/octet-stream');
@@ -191,4 +244,3 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log('Host (komputer):  http://localhost:' + PORT + '/');
   lanIps().forEach(i => console.log(`Sieć ${i.name}: http://${i.address}:${PORT}/`));
 });
-
