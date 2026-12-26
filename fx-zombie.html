@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Undead Paws - efekt przywołania (Wskrzeszenie)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 50% 30%,#2a2142 0%,#120f1c 75%);color:#eee9f7;font-family:Segoe UI,Arial,sans-serif;height:100vh;overflow:hidden}
+#table{position:absolute;inset:0 340px 0 0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:3vh 2vw}
+.row{display:flex;gap:1.2vw}
+.pl{padding:1vh 1.6vw;background:#241e33;border-radius:12px;text-align:center;font-size:2.2vh}
+.pl.cur{outline:3px solid #ffd166}
+.piles{display:flex;gap:4vw;align-items:center}
+.c{width:9vw;aspect-ratio:5/7;border-radius:10px;overflow:hidden;background:#3b3157;border:3px solid #7a6aa8}
+.c img{width:100%;height:100%;object-fit:cover;display:block}
+#panel{position:absolute;right:0;top:0;bottom:0;width:340px;background:#1f1a2b;border-left:1px solid #3a3150;padding:12px;overflow:auto;z-index:100}
+h1{font-size:16px;margin:0 0 8px}
+label{display:block;font-size:12px;color:#b8a9e6;margin-top:10px}
+label span{float:right;color:#fff}
+input[type=range]{width:100%}
+input[type=text]{width:100%;background:#2f2745;color:#fff;border:1px solid #5b46a0;border-radius:6px;padding:6px}
+button{background:#5b46a0;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-size:15px;width:100%;margin-top:10px;cursor:pointer}
+button.alt{background:#3a3150}
+button:hover{background:#7059c4}
+textarea{width:100%;height:100px;margin-top:6px;background:#120f19;color:#bdb5d1;border:1px solid #3a3150;border-radius:6px;font-size:11px}
+.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px}
+.dim{color:#9b93b3;font-size:12px}
+</style>
+</head>
+<body>
+<div id="table">
+  <div class="row"><div class="pl">Agusia<br><span class="dim">6 kart</span></div><div class="pl cur">Mordeczka<br><span class="dim">5 kart</span></div><div class="pl">Gracz 3<br><span class="dim">7 kart</span></div></div>
+  <div class="piles">
+    <div class="c"><img src="/assets/placeholders/back.svg" alt=""></div>
+    <div class="c"><img src="/assets/cards/skip.jpg" alt=""></div>
+  </div>
+  <div class="dim">Podgląd stołu: efekt nakłada się na cały ekran i trzęsie tym tłem.</div>
+</div>
+<div id="panel">
+  <h1>Efekt: przywołanie (Wskrzeszenie)</h1>
+  <button onclick="play()">Odtwórz (spacja)</button>
+  <label>Imię gracza</label><input type="text" id="by" value="Mordeczka">
+  <label>Nazwa na banerze</label><input type="text" id="name" value="Wskrzeszenie">
+  <label>Prędkość całości <span id="v_speed"></span></label><input type="range" id="speed" min="0.5" max="2" step="0.05">
+  <label>Siła drżenia obrazu (px) <span id="v_shake"></span></label><input type="range" id="shake" min="0" max="40" step="1">
+  <label>Gęstość spor <span id="v_particles"></span></label><input type="range" id="particles" min="0" max="240" step="5">
+  <div class="chk"><input type="checkbox" id="useVideo" checked><label style="margin:0;color:#eee9f7">Wybuch światła (z Twojego GIF-a)</label></div>
+  <div class="chk"><input type="checkbox" id="loop"><label style="margin:0;color:#eee9f7">Zapętl</label></div>
+  <button class="alt" onclick="stopFx()">Przerwij</button>
+  <button class="alt" onclick="resetDefaults()">Przywróć domyślne</button>
+  <button class="alt" onclick="exportSettings()">Pokaż ustawienia do skopiowania</button>
+  <textarea id="out" readonly placeholder="Tu pojawią się ustawienia. Skopiuj je i wklej w czacie."></textarea>
+  <div class="dim" style="margin-top:8px">Grafika karty: na tym komputerze z <code>assets/cards/zombie.jpg</code>, na publicznym adresie placeholder.</div>
+</div>
+<script src="/fx.js"></script>
+<script src="/fx-summon.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const KEYS = ['by', 'name', 'speed', 'shake', 'particles', 'useVideo'];
+const NUM = {speed: 2, shake: 0, particles: 0};
+const DEFAULTS = Object.assign({}, FX.SUMMON_DEFAULTS, {by: 'Mordeczka'});
+function load() { let s = {}; try { s = JSON.parse(localStorage.getItem('fx_summon') || '{}'); } catch (e) {} return Object.assign({}, DEFAULTS, s); }
+function read() { const o = {}; KEYS.forEach(k => { const e = $(k); o[k] = e.type === 'checkbox' ? e.checked : (k in NUM ? parseFloat(e.value) : e.value); }); return o; }
+function show() { Object.keys(NUM).forEach(k => { $('v_' + k).textContent = parseFloat($(k).value).toFixed(NUM[k]); }); }
+function apply(o) { KEYS.forEach(k => { const e = $(k); if (e.type === 'checkbox') e.checked = !!o[k]; else e.value = o[k]; }); show(); }
+function save() { localStorage.setItem('fx_summon', JSON.stringify(read())); }
+async function play() {
+  const o = read(); save();
+  const done = await FX.summon(Object.assign({}, o, {shakeTarget: $('table')}));
+  if (done && $('loop').checked) setTimeout(() => { if ($('loop').checked) play(); }, 700);
+}
+function stopFx() { $('loop').checked = false; FX.summonStop(); }
+function resetDefaults() { apply(DEFAULTS); save(); }
+function exportSettings() { const o = read(); $('out').value = JSON.stringify(o, null, 2); $('out').select(); }
+KEYS.forEach(k => $(k).addEventListener('input', () => { show(); save(); }));
+$('loop').addEventListener('change', () => { if ($('loop').checked) play(); });
+document.addEventListener('keydown', e => { if (e.code === 'Space' && e.target.tagName !== 'INPUT') { e.preventDefault(); play(); } });
+apply(load());
+setTimeout(play, 400);
+</script>
+</body>
+</html>
