@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Undead Paws - laboratorium efektów</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#120f1c;color:#eee9f7;font-family:Segoe UI,Arial,sans-serif;display:flex;height:100vh;overflow:hidden}
+#view{flex:1;position:relative;background:radial-gradient(ellipse at center,#2a2142 0%,#120f1c 70%);display:flex;align-items:center;justify-content:center}
+#stage{position:relative;width:1px;height:1px}
+#panel{width:320px;background:#1f1a2b;border-left:1px solid #3a3150;padding:12px;overflow:auto}
+h1{font-size:16px;margin:0 0 10px}
+label{display:block;font-size:12px;color:#b8a9e6;margin-top:10px}
+label span{float:right;color:#fff}
+input[type=range]{width:100%}
+select{width:100%;background:#2f2745;color:#fff;border:1px solid #5b46a0;border-radius:6px;padding:6px}
+button{background:#5b46a0;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-size:15px;width:100%;margin-top:10px;cursor:pointer}
+button.alt{background:#3a3150}
+button:hover{background:#7059c4}
+textarea{width:100%;height:110px;margin-top:6px;background:#120f19;color:#bdb5d1;border:1px solid #3a3150;border-radius:6px;font-size:11px}
+.chk{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13px}
+.dim{color:#9b93b3;font-size:12px}
+</style>
+</head>
+<body>
+<div id="view"><div id="stage"></div></div>
+<div id="panel">
+  <h1>Laboratorium efektów: tasowanie</h1>
+  <button onclick="play()">Odtwórz (spacja)</button>
+  <div class="chk"><input type="checkbox" id="loop"><label style="margin:0;color:#eee9f7">Zapętl</label></div>
+
+  <label>Styl</label>
+  <select id="style">
+    <option value="riffle">Przeplatanie (riffle)</option>
+    <option value="overhand">Kupkami z góry (overhand)</option>
+    <option value="cut">Cięcie i zamiana połówek</option>
+  </select>
+  <label>Liczba kart <span id="v_count"></span></label><input type="range" id="count" min="6" max="60" step="1">
+  <label>Czas całkowity (ms) <span id="v_duration"></span></label><input type="range" id="duration" min="500" max="8000" step="100">
+  <label>Liczba przetasowań <span id="v_riffles"></span></label><input type="range" id="riffles" min="1" max="5" step="1">
+  <label>Rozmiar karty (px) <span id="v_cardW"></span></label><input type="range" id="cardW" min="60" max="260" step="2">
+  <label>Rozsunięcie połówek <span id="v_spread"></span></label><input type="range" id="spread" min="0.3" max="1.3" step="0.02">
+  <label>Wysokość podniesienia (px) <span id="v_lift"></span></label><input type="range" id="lift" min="0" max="80" step="1">
+  <label>Przechył (stopnie) <span id="v_tilt"></span></label><input type="range" id="tilt" min="0" max="25" step="0.5">
+  <label>Grubość talii (px na kartę) <span id="v_thick"></span></label><input type="range" id="thick" min="0.2" max="3" step="0.1">
+  <label>Płynność ruchu</label>
+  <select id="easing">
+    <option value="ease-in-out">Łagodna (ease-in-out)</option>
+    <option value="linear">Liniowa</option>
+    <option value="ease-out">Szybki start (ease-out)</option>
+    <option value="cubic-bezier(.3,1.4,.5,1)">Sprężysta</option>
+  </select>
+
+  <button class="alt" onclick="resetDefaults()">Przywróć domyślne</button>
+  <button class="alt" onclick="exportSettings()">Pokaż ustawienia do skopiowania</button>
+  <textarea id="out" readonly placeholder="Tu pojawią się ustawienia. Skopiuj je i wklej w czacie."></textarea>
+  <div class="dim" style="margin-top:8px">Ustawienia zapisują się w przeglądarce. Karty to własne rewersy z <code>assets/placeholders/back.svg</code>.</div>
+</div>
+<script src="/fx.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const KEYS = ['style', 'count', 'duration', 'riffles', 'cardW', 'spread', 'lift', 'tilt', 'thick', 'easing'];
+const NUM = {count: 0, duration: 0, riffles: 0, cardW: 0, spread: 2, lift: 0, tilt: 1, thick: 1};
+function load() {
+  let s = {}; try { s = JSON.parse(localStorage.getItem('fx_settings') || '{}'); } catch (e) {}
+  return Object.assign({}, FX.DEFAULTS, s);
+}
+function read() {
+  const o = {};
+  KEYS.forEach(k => { const el = $(k); o[k] = (k in NUM) ? parseFloat(el.value) : el.value; });
+  return o;
+}
+function show() { Object.keys(NUM).forEach(k => { $('v_' + k).textContent = parseFloat($(k).value).toFixed(NUM[k]); }); }
+function apply(o) { KEYS.forEach(k => { $(k).value = o[k]; }); show(); }
+function save() { localStorage.setItem('fx_settings', JSON.stringify(read())); }
+let looping = false;
+async function play() {
+  const o = read(); save();
+  const done = await FX.shuffle($('stage'), o);
+  if (done && $('loop').checked) setTimeout(() => { if ($('loop').checked) play(); }, 700);
+}
+function resetDefaults() { apply(FX.DEFAULTS); save(); play(); }
+function exportSettings() { $('out').value = JSON.stringify(read(), null, 2); $('out').select(); }
+KEYS.forEach(k => $(k).addEventListener('input', () => { show(); save(); }));
+KEYS.forEach(k => $(k).addEventListener('change', play));
+$('loop').addEventListener('change', () => { if ($('loop').checked) play(); });
+document.addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); play(); } });
+apply(load());
+// pokaż talię na starcie i odtwórz raz
+setTimeout(play, 300);
+</script>
+</body>
+</html>
