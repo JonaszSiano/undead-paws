@@ -102,16 +102,30 @@ html,body{margin:0;height:100%;overflow:hidden;background:#120f1c;color:#eee9f7;
 
 <script src="/fx.js"></script>
 <script src="/fx-summon.js"></script>
+<script src="/fx-bomb.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 $('qr').src = '/qr?t=' + Date.now();
 $('url').textContent = 'lub wejdź na ' + location.origin + '/play.html';
-FX.summonPreload();
+FX.summonPreload(); FX.bomb.preload();
 // ping co 4-6 min (losowo), dopóki ekran jest otwarty
 (function keepAlive(){ setTimeout(() => { fetch('/api/ping').catch(()=>{}); keepAlive(); }, (4 + Math.random() * 2) * 60000); })();
 
-let lastSeq = -1, pendTimer = null, state = null, lastShuf = null, lastFx = null;
+let lastSeq = -1, pendTimer = null, state = null, lastShuf = null, lastFx = null, lastBombSeq = null, bombCtl = null;
+
+// scena Lontu: karta z talii, bomba z płonącym lontem, wybuch albo zgaszenie (stan z serwera)
+function maybeBomb(t) {
+  const b = t.bomb;
+  if (lastBombSeq === null) lastBombSeq = b ? (b.state === 'burning' ? b.seq - 1 : b.seq) : 0;   // dołączenie po fakcie: bez starych scen
+  if (!b) return;
+  if (b.seq > lastBombSeq) {
+    lastBombSeq = b.seq;
+    bombCtl = FX.bomb.start({by: b.by, introMs: b.introMs, fuseMs: b.fuseMs, remainMs: b.msLeft, explodeMs: b.explodeMs, defuseMs: b.defuseMs,
+                             cardImg: '/assets/cards/explode.jpg', deckEl: document.querySelector('#center .pile .c'), shakeTarget: $('app')});
+  }
+  if (bombCtl) { if (b.state === 'defused') bombCtl.defuse(); else if (b.state === 'exploded') bombCtl.explode(); }
+}
 
 // efekty kart: lastPlay.kind 'save' = Wskrzeszenie (nasz efekt przywołania)
 function maybeEffect(t) {
@@ -151,6 +165,7 @@ function drawTable(t){
   state = t;
   maybeShuffle(t);
   maybeEffect(t);
+  maybeBomb(t);
   $('lobby').classList.add('hide'); $('game').classList.remove('hide');
   $('players').innerHTML = t.players.map(p => `<div class="pl ${p.cur ? 'cur' : ''} ${p.alive ? '' : 'dead'}"><div class="nm">${esc(p.name)}</div><div class="ct">${p.alive ? p.count + ' kart' : 'martwy'}</div><div class="backs">${p.alive ? backs(p.count) : ''}</div></div>`).join('');
   $('deckN').textContent = t.deckCount; $('discN').textContent = t.discardCount;
@@ -158,7 +173,7 @@ function drawTable(t){
 
   const lp = t.lastPlay, pl = $('played');
   if (lp) {
-    pl.className = lp.kind || 'play';
+    pl.className = lp.kind === 'boom' ? 'empty' : (lp.kind || 'play');
     $('pimg').src = `/assets/cards/${lp.img}.jpg`;
     $('pby').textContent = lp.by; $('pnm').textContent = lp.n;
     if (lp.seq !== lastSeq) { lastSeq = lp.seq; pl.classList.remove('anim'); void pl.offsetWidth; pl.classList.add('anim'); }
@@ -182,7 +197,7 @@ function drawTable(t){
   $('over').classList.toggle('hide', !t.over);
   if (t.over) $('winner').textContent = 'Wygrywa ' + t.winner + '!';
 }
-function toLobby(){ state = null; lastSeq = -1; lastShuf = null; lastFx = null; FX.stop(); FX.summonStop(); $('shuf').classList.add('hide'); $('game').classList.add('hide'); $('lobby').classList.remove('hide'); $('over').classList.add('hide'); }
+function toLobby(){ state = null; lastSeq = -1; lastShuf = null; lastFx = null; lastBombSeq = null; bombCtl = null; FX.stop(); FX.summonStop(); FX.bombStop(); $('shuf').classList.add('hide'); $('game').classList.add('hide'); $('lobby').classList.remove('hide'); $('over').classList.add('hide'); }
 
 const es = new EventSource('/lobby-events');
 es.onopen = () => { $('conn').textContent = ''; };

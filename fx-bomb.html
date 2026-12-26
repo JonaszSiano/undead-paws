@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Undead Paws - efekt Lontu (bomba)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 50% 30%,#2a2142 0%,#120f1c 75%);color:#eee9f7;font-family:Segoe UI,Arial,sans-serif;height:100vh;overflow:hidden}
+#app{position:absolute;inset:0 340px 0 0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:3vh 2vw}
+.row{display:flex;gap:1.2vw}
+.pl{padding:1vh 1.6vw;background:#241e33;border-radius:12px;text-align:center;font-size:2.2vh}
+.pl.cur{outline:3px solid #ffd166}
+.center{flex:1;display:flex;align-items:center;justify-content:center;gap:4vw}
+.pile{text-align:center;font-size:1.8vh;color:#b8a9e6}
+.pile .c{width:9vw;aspect-ratio:5/7;border-radius:10px;overflow:hidden;background:#3b3157;border:3px solid #7a6aa8;margin:0 auto .6vh}
+.pile .c img{width:100%;height:100%;object-fit:cover;display:block}
+#panel{position:absolute;right:0;top:0;bottom:0;width:340px;background:#1f1a2b;border-left:1px solid #3a3150;padding:12px;overflow:auto;z-index:100}
+h1{font-size:16px;margin:0 0 8px}
+label{display:block;font-size:12px;color:#b8a9e6;margin-top:10px}
+label span{float:right;color:#fff}
+input[type=range]{width:100%}
+input[type=text],select{width:100%;background:#2f2745;color:#fff;border:1px solid #5b46a0;border-radius:6px;padding:6px}
+button{background:#5b46a0;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-size:15px;width:100%;margin-top:8px;cursor:pointer}
+button.go{background:#a8331f}
+button.save{background:#2e8b57}
+button.alt{background:#3a3150}
+button:hover{filter:brightness(1.2)}
+textarea{width:100%;height:90px;margin-top:6px;background:#120f19;color:#bdb5d1;border:1px solid #3a3150;border-radius:6px;font-size:11px}
+.dim{color:#9b93b3;font-size:12px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="row"><div class="pl">Agusia<br><span class="dim">6 kart</span></div><div class="pl cur">Mordeczka<br><span class="dim">5 kart</span></div><div class="pl">Gracz 3<br><span class="dim">7 kart</span></div></div>
+  <div class="center">
+    <div class="pile"><div class="c" id="deck"><img src="/assets/placeholders/back.svg" alt=""></div>Talia</div>
+    <div class="pile"><div class="c"><img src="/assets/cards/skip.jpg" alt=""></div>Odrzucone</div>
+  </div>
+  <div class="dim">Podgląd stołu: karta Lontu wysuwa się z talii (lewy stos), a cały obraz drży przy wybuchu.</div>
+</div>
+<div id="panel">
+  <h1>Efekt: Lont (bomba)</h1>
+  <button class="go" onclick="drawBomb()">1. Dobierz Lont (start)</button>
+  <button class="save" onclick="doDefuse()">2. Zagraj Wskrzeszenie (zgaś lont)</button>
+  <button class="alt" onclick="doExplode()">3. Wybuch teraz</button>
+  <button class="alt" onclick="doCancel()">Przerwij</button>
+  <label>Co po starcie?</label>
+  <select id="auto">
+    <option value="none">Nic, sam się wypali i wybuchnie</option>
+    <option value="defuse">Zgaś po 4 sekundach</option>
+    <option value="defuseLate">Zgaś w ostatniej sekundzie</option>
+  </select>
+  <label>Imię gracza</label><input type="text" id="by" value="Mordeczka">
+  <label>Długość lontu (ms) <span id="v_fuseMs"></span></label><input type="range" id="fuseMs" min="2000" max="15000" step="250">
+  <label>Wstęp: karta z talii do bomby (ms) <span id="v_introMs"></span></label><input type="range" id="introMs" min="800" max="3000" step="100">
+  <label>Czas wybuchu (ms) <span id="v_explodeMs"></span></label><input type="range" id="explodeMs" min="1500" max="5000" step="100">
+  <label>Czas zgaszenia i powrotu karty (ms) <span id="v_defuseMs"></span></label><input type="range" id="defuseMs" min="1000" max="3500" step="100">
+  <label>Siła drżenia obrazu (px) <span id="v_shake"></span></label><input type="range" id="shake" min="0" max="40" step="1">
+  <button class="alt" onclick="resetDefaults()">Przywróć domyślne</button>
+  <button class="alt" onclick="exportSettings()">Pokaż ustawienia do skopiowania</button>
+  <textarea id="out" readonly placeholder="Tu pojawią się ustawienia. Skopiuj je i wklej w czacie."></textarea>
+  <div class="dim" style="margin-top:8px">Bomba, lont, iskry, dym i wybuch to własny projekt. Karta Lontu: lokalnie z <code>assets/cards/explode.jpg</code>, publicznie placeholder.</div>
+</div>
+<script src="/fx.js"></script>
+<script src="/fx-bomb.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const KEYS = ['by', 'fuseMs', 'introMs', 'explodeMs', 'defuseMs', 'shake', 'auto'];
+const NUM = {fuseMs: 0, introMs: 0, explodeMs: 0, defuseMs: 0, shake: 0};
+const DEFAULTS = {by: 'Mordeczka', fuseMs: 9000, introMs: 1500, explodeMs: 2800, defuseMs: 1800, shake: 16, auto: 'none'};
+let ctl = null, autoTimer = null;
+function load() { let s = {}; try { s = JSON.parse(localStorage.getItem('fx_bomb') || '{}'); } catch (e) {} return Object.assign({}, DEFAULTS, s); }
+function read() { const o = {}; KEYS.forEach(k => { const e = $(k); o[k] = (k in NUM) ? parseFloat(e.value) : e.value; }); return o; }
+function show() { Object.keys(NUM).forEach(k => { $('v_' + k).textContent = parseFloat($(k).value).toFixed(NUM[k]); }); }
+function apply(o) { KEYS.forEach(k => { $(k).value = o[k]; }); show(); }
+function save() { localStorage.setItem('fx_bomb', JSON.stringify(read())); }
+function drawBomb() {
+  const o = read(); save(); clearTimeout(autoTimer);
+  ctl = FX.bomb.start({by: o.by, introMs: o.introMs, fuseMs: o.fuseMs, explodeMs: o.explodeMs, defuseMs: o.defuseMs, shake: o.shake,
+                       deckEl: $('deck'), shakeTarget: $('app')});
+  if (o.auto === 'defuse') autoTimer = setTimeout(doDefuse, 4000);
+  if (o.auto === 'defuseLate') autoTimer = setTimeout(doDefuse, o.introMs + o.fuseMs - 1000);
+}
+function doDefuse() { if (ctl) ctl.defuse(); }
+function doExplode() { if (ctl) ctl.explode(); }
+function doCancel() { clearTimeout(autoTimer); FX.bombStop(); }
+function resetDefaults() { apply(DEFAULTS); save(); }
+function exportSettings() { $('out').value = JSON.stringify(read(), null, 2); $('out').select(); }
+KEYS.forEach(k => $(k).addEventListener('input', () => { show(); save(); }));
+document.addEventListener('keydown', e => { if (e.code === 'Space' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'SELECT') { e.preventDefault(); drawBomb(); } });
+apply(load());
+FX.bomb.preload();
+</script>
+</body>
+</html>

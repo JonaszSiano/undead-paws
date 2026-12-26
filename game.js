@@ -31,11 +31,15 @@ const START_CARDS = 5;        // + 1 Wskrzeszenie
 
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-function createGame(entries, onChange) {
+function createGame(entries, onChange, opts) {
+  // czasy sceny z Lontem (ms); testy podają krótsze
+  const K = Object.assign({introMs: 1500, fuseWithMs: 9000, fuseWithoutMs: 4500, explodeMs: 2800, defuseMs: 1800}, opts || {});
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
   let uid = 0;
   const mk = t => ({id: ++uid, t});
   const g = {players: [], deck: [], discard: [], cur: 0, turnsLeft: 1, pending: null, prompt: null,
-             log: [], lastHidden: [], over: false, winner: null, promptSeq: 0, playSeq: 0, lastPlay: null, shuffleSeq: 0};
+             log: [], lastHidden: [], over: false, winner: null, promptSeq: 0, playSeq: 0, lastPlay: null, shuffleSeq: 0,
+             bomb: null, bombSeq: 0, busy: false, destroyed: false};
   const log = m => { g.log.push(m); if (g.log.length > 60) g.log.shift(); };
   const changed = () => { if (onChange) onChange(); };
   const err = error => ({ok: false, error});
@@ -61,12 +65,13 @@ function createGame(entries, onChange) {
   log(`Gra rozpoczęta. Zaczyna ${g.players[g.cur].name}.`);
 
   // ---------- decyzje graczy ----------
-  function openPrompt(p, data, resolve) {
-    g.prompt = {slot: p.slot, data: {...data, id: ++g.promptSeq}, resolve};
-    g.prompt.t = setTimeout(autoAnswer, PROMPT_MS);
+  function openPrompt(p, data, resolve, o) {
+    const ms = (o && o.ms) || PROMPT_MS;
+    g.prompt = {slot: p.slot, data: {...data, id: ++g.promptSeq, ms}, resolve, def: o && o.def, endsAt: Date.now() + ms};
+    g.prompt.t = setTimeout(autoAnswer, ms);
     changed();
   }
-  const ask = (p, text, options) => new Promise(res => openPrompt(p, {kind: 'choose', text, options: options.map(o => o.label)}, i => res(options[i].value)));
+  const ask = (p, text, options, o) => new Promise(res => openPrompt(p, {kind: 'choose', text, options: options.map(x => x.label)}, i => res(options[i].value), o));
   const askNumber = (p, text, min, max) => new Promise(res => openPrompt(p, {kind: 'number', text, min, max}, res));
   const info = (p, text) => new Promise(res => openPrompt(p, {kind: 'info', text}, res));
   function closePrompt(value) {
@@ -75,8 +80,9 @@ function createGame(entries, onChange) {
   }
   function autoAnswer() {
     const pr = g.prompt; if (!pr) return;
-    log('Czas na decyzję minął, wybrano automatycznie.');
     const d = pr.data;
+    if (pr.def !== undefined) { closePrompt(pr.def); return; }          // z góry znana odpowiedź przy upływie czasu (np. wypalony lont)
+    log('Czas na decyzję minął, wybrano automatycznie.');
     closePrompt(d.kind === 'choose' ? 0 : d.kind === 'number' ? Math.round((d.min + d.max) / 2) : true);
   }
   function answer(p, value) {
@@ -114,14 +120,29 @@ function createGame(entries, onChange) {
     checkWinner();
   }
   async function handleExplode(p, c) {
-    log(`${p.name} dobrał Lont!`);
-    setLast(p, 'explode', 'Lont!', 'boom');
-    const z = p.hand.find(x => x.t === 'zombie');
-    if (z) {
-      const yes = await ask(p, 'Dobrałeś Lont! Zagrać Wskrzeszenie, żeby przeżyć?', [{label: 'Tak', value: true}, {label: 'Nie, ginę', value: false}]);
-      if (yes) { await playZombie(p, z, c); return; }
-    }
-    die(p, c);
+    g.busy = true;
+    try {
+      log(`${p.name} dobrał Lont!`);
+      setLast(p, 'explode', 'Lont!', 'boom');
+      const z = p.hand.find(x => x.t === 'zombie');
+      const fuse = z ? K.fuseWithMs : K.fuseWithoutMs;
+      g.bomb = {by: p.name, slot: p.slot, seq: ++g.bombSeq, state: 'burning', introMs: K.introMs, fuseMs: fuse, endsAt: Date.now() + K.introMs + fuse};
+      changed();
+      let saved = false;
+      if (z) saved = await ask(p, 'Lont się pali! Zagraj Wskrzeszenie, zanim się wypali!',
+        [{label: 'Zagraj Wskrzeszenie', value: true}, {label: 'Poddaj się', value: false}], {ms: K.introMs + fuse, def: 1});
+      else await sleep(K.introMs + fuse);
+      if (g.destroyed) return;
+      if (saved) {
+        g.bomb.state = 'defused'; log(`${p.name} gasi lont!`); changed();
+        await sleep(K.defuseMs); if (g.destroyed) return;
+        await playZombie(p, z, c);
+      } else {
+        g.bomb.state = 'exploded'; log('Lont się wypalił!'); changed();
+        await sleep(K.explodeMs); if (g.destroyed) return;
+        die(p, c);
+      }
+    } finally { g.busy = false; }
   }
   async function playZombie(p, z, c) {
     p.hand.splice(p.hand.indexOf(z), 1); g.discard.push(z); setLast(p, 'zombie', 'Wskrzeszenie', 'save');
@@ -232,6 +253,7 @@ function createGame(entries, onChange) {
       if (ids.length === 1 && c && c.t === 'nope' && p.alive) { playNope(p, c); return OK; }
       return err('Trwa okno Veto. Możesz tylko zagrać Veto!.');
     }
+    if (g.busy && !g.prompt) return err('Lont się pali. Poczekaj.');
     if (g.prompt) return err('Czekamy na decyzję gracza ' + g.players.find(x => x.slot === g.prompt.slot).name + '.');
     if (new Set(ids).size !== ids.length) return err('Zła selekcja.');
     const cards = ids.map(id => p.hand.find(c => c.id === id));
@@ -283,7 +305,7 @@ function createGame(entries, onChange) {
 
   function draw(p) {
     if (g.over) return err('Gra się skończyła.');
-    if (g.pending || g.prompt) return err('Poczekaj na zakończenie akcji.');
+    if (g.pending || g.prompt || g.busy) return err('Poczekaj na zakończenie akcji.');
     if (g.players[g.cur] !== p || !p.alive) return err('To nie Twoja tura.');
     run(async () => { await drawOne(p); if (!p.alive) advance(1); else finishTurn(); });
     return OK;
@@ -313,12 +335,13 @@ function createGame(entries, onChange) {
       discardTop: top ? {n: top.eff ? `${cn(top)} (jako ${T[top.eff].n})` : cn(top), img: imgOf(top.t)} : null,
       lastPlay: g.lastPlay, shuffleSeq: g.shuffleSeq, cur: cur.name, turnsLeft: g.turnsLeft, yourTurn: !!me && me === cur && me.alive && !g.over,
       pending: g.pending ? {label: g.pending.label, by: g.pending.by, nopes: g.pending.nopes, active: g.pending.nopes % 2 === 0, msLeft: Math.max(0, g.pending.endsAt - Date.now())} : null,
-      prompt: g.prompt && me && g.prompt.slot === me.slot ? g.prompt.data : null,
+      prompt: g.prompt && me && g.prompt.slot === me.slot ? {...g.prompt.data, msLeft: Math.max(0, g.prompt.endsAt - Date.now())} : null,
       waitingOn: g.prompt ? g.players.find(p => p.slot === g.prompt.slot).name : null,
+      bomb: g.bomb ? {by: g.bomb.by, seq: g.bomb.seq, state: g.bomb.state, introMs: g.bomb.introMs, fuseMs: g.bomb.fuseMs, msLeft: Math.max(0, g.bomb.endsAt - Date.now()), explodeMs: K.explodeMs, defuseMs: K.defuseMs} : null,
       log: g.log.slice(-25)
     };
   }
-  function destroy() { if (g.pending) clearTimeout(g.pending.t); if (g.prompt) clearTimeout(g.prompt.t); g.over = true; }
+  function destroy() { if (g.pending) clearTimeout(g.pending.t); if (g.prompt) clearTimeout(g.prompt.t); g.over = true; g.destroyed = true; }
 
   return {act, viewFor, destroy, state: g};
 }
