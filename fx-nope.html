@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Undead Paws - efekt Veto (pieczątka NOPE)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 50% 30%,#2a2142 0%,#120f1c 75%);color:#eee9f7;font-family:Segoe UI,Arial,sans-serif;height:100vh;overflow:hidden}
+#app{position:absolute;inset:0 340px 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh}
+#played{position:relative;width:min(20vw,300px);aspect-ratio:5/7;opacity:0}
+#played .c{position:absolute;inset:0;border-radius:12px;overflow:hidden;background:#3b3157;border:3px solid #ffd166;box-shadow:0 0 30px #0009}
+#played .c img{width:100%;height:100%;object-fit:cover;display:block}
+#by{font-size:2.2vh;color:#b8a9e6}
+#panel{position:absolute;right:0;top:0;bottom:0;width:340px;background:#1f1a2b;border-left:1px solid #3a3150;padding:12px;overflow:auto;z-index:100}
+h1{font-size:16px;margin:0 0 8px}
+label{display:block;font-size:12px;color:#b8a9e6;margin-top:10px}
+label span{float:right;color:#fff}
+input[type=range]{width:100%}
+input[type=text],select{width:100%;background:#2f2745;color:#fff;border:1px solid #5b46a0;border-radius:6px;padding:6px}
+input[type=color]{width:100%;height:34px;background:#2f2745;border:1px solid #5b46a0;border-radius:6px;padding:2px}
+button{background:#5b46a0;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-size:15px;width:100%;margin-top:8px;cursor:pointer}
+button.go{background:#a8331f}
+button.alt{background:#3a3150}
+button:hover{filter:brightness(1.2)}
+textarea{width:100%;height:90px;margin-top:6px;background:#120f19;color:#bdb5d1;border:1px solid #3a3150;border-radius:6px;font-size:11px}
+.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px}
+.dim{color:#9b93b3;font-size:12px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="played"><div class="c"><img id="cardimg" src="/assets/cards/skip.jpg" alt=""></div></div>
+  <div id="by"></div>
+</div>
+<div id="panel">
+  <h1>Efekt: Veto (pieczątka NOPE)</h1>
+  <button onclick="playCard()">1. Zagraj kartę (pokaż na stole)</button>
+  <button class="go" onclick="doNope()">2. NOPE! (pieczątka) (spacja)</button>
+  <button class="alt" onclick="doClear()">Zdejmij pieczątkę</button>
+  <div class="chk"><input type="checkbox" id="loop"><label style="margin:0;color:#eee9f7">Zapętl całość</label></div>
+  <label>Karta pod pieczątką</label>
+  <select id="card"><option value="skip">Pas</option><option value="attack">Natarcie x2</option><option value="see">Wizja x3</option><option value="favor">Datek</option><option value="zombie">Wskrzeszenie</option></select>
+  <label>Napis</label><input type="text" id="text" maxlength="10">
+  <label>Kolor tuszu</label><input type="color" id="color">
+  <label>Rozmiar pieczątki (% szerokości karty) <span id="v_size"></span></label><input type="range" id="size" min="60" max="220" step="1">
+  <label>Obrót (stopnie) <span id="v_rot"></span></label><input type="range" id="rot" min="-45" max="45" step="1">
+  <label>Z jakiej wielkości spada (x) <span id="v_startScale"></span></label><input type="range" id="startScale" min="1.2" max="7" step="0.1">
+  <label>Czas uderzenia (ms) <span id="v_slamMs"></span></label><input type="range" id="slamMs" min="100" max="1000" step="10">
+  <label>Drżenie karty przy uderzeniu (px) <span id="v_cardShake"></span></label><input type="range" id="cardShake" min="0" max="40" step="1">
+  <label>Drżenie całego stołu (px) <span id="v_screenShake"></span></label><input type="range" id="screenShake" min="0" max="40" step="1">
+  <label>Grubość koła <span id="v_ringW"></span></label><input type="range" id="ringW" min="4" max="34" step="1">
+  <label>Poszarpanie krawędzi <span id="v_rough"></span></label><input type="range" id="rough" min="0" max="30" step="1">
+  <label>Wyszczerbienia tuszu (%) <span id="v_grain"></span></label><input type="range" id="grain" min="0" max="100" step="1">
+  <label>Przezroczystość (%) <span id="v_opacity"></span></label><input type="range" id="opacity" min="50" max="100" step="1">
+  <label>Odpryski tuszu (liczba) <span id="v_splatter"></span></label><input type="range" id="splatter" min="0" max="48" step="1">
+  <label>Po ilu ms znika sama (0 = zostaje) <span id="v_hold"></span></label><input type="range" id="hold" min="0" max="6000" step="100">
+  <label>Tryb mieszania</label><select id="blend"><option value="normal">Zwykły</option><option value="multiply">Multiply (wtopiona w kartę)</option></select>
+  <button class="alt" onclick="resetDefaults()">Przywróć domyślne</button>
+  <button class="alt" onclick="exportSettings()">Pokaż ustawienia do skopiowania</button>
+  <textarea id="out" readonly placeholder="Tu pojawią się ustawienia. Skopiuj je i wklej w czacie."></textarea>
+  <div class="dim" style="margin-top:8px">Pieczątka, koło, napis i odpryski to własny projekt. Karty: lokalnie z <code>assets/cards</code>, publicznie placeholdery.</div>
+</div>
+<script src="/fx-nope.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const KEYS = ['card', 'text', 'color', 'size', 'rot', 'startScale', 'slamMs', 'cardShake', 'screenShake', 'ringW', 'rough', 'grain', 'opacity', 'splatter', 'hold', 'blend'];
+const NUM = {size: 0, rot: 0, startScale: 1, slamMs: 0, cardShake: 0, screenShake: 0, ringW: 0, rough: 0, grain: 0, opacity: 0, splatter: 0, hold: 0};
+const DEFAULTS = Object.assign({card: 'skip'}, FX.NOPE_DEFAULTS);
+delete DEFAULTS.shakeTarget; delete DEFAULTS.shakeEl;
+let ctl = null, loopT = null;
+function load() { let s = {}; try { s = JSON.parse(localStorage.getItem('fx_nope') || '{}'); } catch (e) {} return Object.assign({}, DEFAULTS, s); }
+function read() { const o = {}; KEYS.forEach(k => { const e = $(k); o[k] = (k in NUM) ? parseFloat(e.value) : e.value; }); return o; }
+function show() { Object.keys(NUM).forEach(k => { $('v_' + k).textContent = parseFloat($(k).value).toFixed(NUM[k]); }); }
+function apply(o) { KEYS.forEach(k => { $(k).value = o[k]; }); show(); }
+function save() { localStorage.setItem('fx_nope', JSON.stringify(read())); }
+function playCard() {
+  const o = read(); save(); FX.nope.clear($('played'));
+  $('cardimg').src = `/assets/cards/${o.card}.jpg`; $('by').textContent = 'Mordeczka zagrywa kartę';
+  $('played').animate([{opacity: 0, transform: 'translateY(40px) scale(.85) rotate(-5deg)'}, {opacity: 1, transform: 'none'}], {duration: 380, fill: 'forwards', easing: 'cubic-bezier(.2,.9,.3,1)'});
+}
+function doNope() {
+  const o = read(); save();
+  if ($('played').style.opacity === '' || getComputedStyle($('played')).opacity === '0') playCard();
+  const opts = Object.assign({}, o, {shakeTarget: $('app'), shakeEl: $('played')});
+  ctl = FX.nope.stamp($('played'), opts); $('by').textContent = 'NOPE!';
+  return ctl;
+}
+function doClear() { if (ctl) ctl.remove(200); FX.nope.clear($('played')); $('by').textContent = ''; }
+function loopRun() {
+  if (!$('loop').checked) return;
+  playCard();
+  loopT = setTimeout(async () => { const c = doNope(); await c.landed; loopT = setTimeout(() => { doClear(); loopT = setTimeout(loopRun, 700); }, 1600); }, 700);
+}
+function resetDefaults() { apply(DEFAULTS); save(); }
+function exportSettings() { $('out').value = JSON.stringify(read(), null, 2); $('out').select(); }
+KEYS.forEach(k => $(k).addEventListener('input', () => { show(); save(); }));
+$('card').addEventListener('change', playCard);
+$('loop').addEventListener('change', () => { clearTimeout(loopT); if ($('loop').checked) loopRun(); });
+document.addEventListener('keydown', e => { if (e.code === 'Space' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'SELECT') { e.preventDefault(); doNope(); } });
+apply(load());
+playCard(); setTimeout(doNope, 900);
+</script>
+</body>
+</html>
