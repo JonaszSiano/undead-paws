@@ -7,7 +7,7 @@
 (function (g) {
   const FX = g.FX = g.FX || {};
   const NS = 'http://www.w3.org/2000/svg';
-  const DEF = {by: 'Gracz', introMs: 1500, fuseMs: 9000, remainMs: null, explodeMs: 2800, defuseMs: 450, shake: 16,
+  const DEF = {by: 'Gracz', introMs: 1300, fuseMs: 8000, remainMs: null, explodeMs: 2800, defuseMs: 350, shake: 19,
                cardImg: '/assets/cards/explode.jpg', backImg: '/assets/cards/back.jpg', deckEl: null, shakeTarget: null};
   let current = null, uidN = 0;
 

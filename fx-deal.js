@@ -10,7 +10,7 @@
 (function (g) {
   const FX = g.FX = g.FX || {};
   const DEF = {cardsEach: 8, order: 'round', stepMs: 110, flightMs: 520, arc: 70, spin: 14, backUrl: '/assets/cards/back.jpg',
-               deckEl: null, targets: [], count: 0, getTarget: null, firstCard: null, pauseMs: 1000, firstFlightMs: 800, restHeightPx: 0,
+               deckEl: null, targets: [], count: 0, getTarget: null, firstCard: null, pauseMs: 500, firstFlightMs: 1600, restHeightPx: 0,
                onLaunch: null, onLand: null, onRestStart: null};
   let current = null;
   const rnd = (a, b) => a + Math.random() * (b - a);

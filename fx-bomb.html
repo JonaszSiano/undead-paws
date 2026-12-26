@@ -70,13 +70,13 @@ textarea{width:100%;height:90px;margin-top:6px;background:#120f19;color:#bdb5d1;
 const $ = id => document.getElementById(id);
 const KEYS = ['by', 'fuseMs', 'introMs', 'explodeMs', 'defuseMs', 'shake', 'auto', 'chain'];
 const NUM = {fuseMs: 0, introMs: 0, explodeMs: 0, defuseMs: 0, shake: 0};
-const DEFAULTS = {by: 'Mordeczka', fuseMs: 9000, introMs: 1500, explodeMs: 2800, defuseMs: 450, shake: 16, auto: 'none', chain: true};
+const DEFAULTS = {by: 'Mordeczka', fuseMs: 8000, introMs: 1300, explodeMs: 2800, defuseMs: 350, shake: 19, auto: 'none', chain: true};
 let ctl = null, autoTimer = null;
-function load() { let s = {}; try { s = JSON.parse(localStorage.getItem('fx_bomb2') || '{}'); } catch (e) {} return Object.assign({}, DEFAULTS, s); }
+function load() { let s = {}; try { s = JSON.parse(localStorage.getItem('fx_bomb3') || '{}'); } catch (e) {} return Object.assign({}, DEFAULTS, s); }
 function read() { const o = {}; KEYS.forEach(k => { const e = $(k); o[k] = e.type === 'checkbox' ? e.checked : (k in NUM) ? parseFloat(e.value) : e.value; }); return o; }
 function show() { Object.keys(NUM).forEach(k => { $('v_' + k).textContent = parseFloat($(k).value).toFixed(NUM[k]); }); }
 function apply(o) { KEYS.forEach(k => { const e = $(k); if (e.type === 'checkbox') e.checked = !!o[k]; else e.value = o[k]; }); show(); }
-function save() { localStorage.setItem('fx_bomb2', JSON.stringify(read())); }
+function save() { localStorage.setItem('fx_bomb3', JSON.stringify(read())); }
 function drawBomb() {
   const o = read(); save(); clearTimeout(autoTimer);
   ctl = FX.bomb.start({by: o.by, introMs: o.introMs, fuseMs: o.fuseMs, explodeMs: o.explodeMs, defuseMs: o.defuseMs, shake: o.shake,

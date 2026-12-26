@@ -75,14 +75,14 @@ const $ = id => document.getElementById(id);
 const KEYS = ['players_n', 'cardsEach', 'deck_n', 'order', 'firstOn', 'pauseMs', 'firstFlightMs', 'stepMs', 'flightMs', 'arc', 'spin'];
 const NUM = {players_n: 0, cardsEach: 0, deck_n: 0, pauseMs: 0, firstFlightMs: 0, stepMs: 0, flightMs: 0, arc: 0, spin: 0};
 const SHOW = {players_n: 'players', deck_n: 'deck'};
-const DEFAULTS = {players_n: 4, cardsEach: 6, deck_n: 46, order: 'round', firstOn: true, pauseMs: 1000, firstFlightMs: 800, stepMs: 110, flightMs: 520, arc: 70, spin: 14};
+const DEFAULTS = {players_n: 5, cardsEach: 6, deck_n: 46, order: 'round', firstOn: true, pauseMs: 500, firstFlightMs: 1600, stepMs: 110, flightMs: 520, arc: 70, spin: 14};
 const NAMES = ['Agusia', 'Mordeczka', 'Gracz 3', 'Gracz 4', 'Gracz 5'];
 let shown = [], deckShown = 0, up = [], flip = [], dealingLab = false;
-function load() { let s = {}; try { s = JSON.parse(localStorage.getItem('fx_deal2') || '{}'); } catch (e) {} return Object.assign({}, DEFAULTS, s); }
+function load() { let s = {}; try { s = JSON.parse(localStorage.getItem('fx_deal3') || '{}'); } catch (e) {} return Object.assign({}, DEFAULTS, s); }
 function read() { const o = {}; KEYS.forEach(k => { const e = $(k); o[k] = e.type === 'checkbox' ? e.checked : (k in NUM) ? parseFloat(e.value) : e.value; }); return o; }
 function show() { Object.keys(NUM).forEach(k => { $('v_' + (SHOW[k] || k)).textContent = parseFloat($(k).value).toFixed(0); }); }
 function apply(o) { KEYS.forEach(k => { const e = $(k); if (e.type === 'checkbox') e.checked = !!o[k]; else e.value = o[k]; }); show(); }
-function save() { localStorage.setItem('fx_deal2', JSON.stringify(read())); }
+function save() { localStorage.setItem('fx_deal3', JSON.stringify(read())); }
 function backs(n) { return '<img src="/assets/cards/back.jpg" alt="">'.repeat(Math.min(n, 8)); }
 function backsFor(c, i) {
   if (up[i] && c >= 1) return '<img class="up" src="/assets/cards/zombie.jpg" alt="">' + backs(c - 1);
