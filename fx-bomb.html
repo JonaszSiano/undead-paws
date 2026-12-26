@@ -86,7 +86,7 @@ function drawBomb() {
 }
 function summonNow() {
   const o = read(); if (!o.chain) return;
-  let s = {}; try { s = JSON.parse(localStorage.getItem('fx_summon2') || '{}'); } catch (e) {}
+  let s = {}; try { s = JSON.parse(localStorage.getItem('fx_summon3') || '{}'); } catch (e) {}
   FX.summon(Object.assign({}, FX.SUMMON_DEFAULTS, s, {by: o.by, name: 'Wskrzeszenie', shakeTarget: $('app')}));
 }
 function doDefuse() { if (ctl) ctl.defuse(); }

@@ -4,11 +4,11 @@
 // FX.summon({name, by, img, speed, shake, particles, useScene, useGlow, usePillar, feather, shakeTarget}) -> Promise
 (function (g) {
   const FX = g.FX = g.FX || {};
-  const DEF = {name: 'Wskrzeszenie', by: 'Gracz', img: '/assets/cards/zombie.jpg', speed: 1, shake: 14, particles: 90,
-               useScene: true, useGlow: true, usePillar: true, feather: 55,
+  const DEF = {name: 'Wskrzeszenie', by: 'Gracz', img: '/assets/cards/zombie.jpg', speed: 1, shake: 14, particles: 110,
+               useScene: false, useGlow: false, usePillar: true, feather: 51,
                scene: '/assets/fx/scene.gif', video: '/assets/fx/burst.webm', shakeTarget: null,
                // animowana karta: stopklatka podczas wynurzania, GIF rusza po pełnym pokazaniu, końcówka zwalnia i znika
-               useFrames: true, frames: '/assets/fx/zombie-card/f', slowFrom: 70, endSlowMs: 1400};
+               useFrames: true, frames: '/assets/fx/zombie-card/f', slowFrom: 79, endSlowMs: 1400};
   // obszar wyciętej poświaty względem GIF-a 640x360 (x 83..557, y 178..360)
   const GLOW = {left: 12.97, top: 49.44, width: 74.06, height: 50.56};
   let current = null, cardFrames = null;
@@ -21,9 +21,9 @@
 
   function preload(o) {
     const opt = Object.assign({}, DEF, o || {});
-    const im = new Image(); im.src = opt.scene;
+    if (opt.useScene) { const im = new Image(); im.src = opt.scene; }
     if (opt.useFrames) loadFrames(opt);
-    const v = document.createElement('video'); v.preload = 'auto'; v.src = opt.video;
+    if (opt.useGlow) { const v = document.createElement('video'); v.preload = 'auto'; v.src = opt.video; }
   }
 
   function summon(opts) {

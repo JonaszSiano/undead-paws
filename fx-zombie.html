@@ -66,11 +66,11 @@ const $ = id => document.getElementById(id);
 const KEYS = ['by', 'name', 'speed', 'shake', 'particles', 'feather', 'slowFrom', 'endSlowMs', 'useFrames', 'useScene', 'useGlow', 'usePillar'];
 const NUM = {speed: 2, shake: 0, particles: 0, feather: 0, slowFrom: 0, endSlowMs: 0};
 const DEFAULTS = Object.assign({}, FX.SUMMON_DEFAULTS, {by: 'Mordeczka'});
-function load() { let s = {}; try { s = JSON.parse(localStorage.getItem('fx_summon2') || '{}'); } catch (e) {} return Object.assign({}, DEFAULTS, s); }
+function load() { let s = {}; try { s = JSON.parse(localStorage.getItem('fx_summon3') || '{}'); } catch (e) {} return Object.assign({}, DEFAULTS, s); }
 function read() { const o = {}; KEYS.forEach(k => { const e = $(k); o[k] = e.type === 'checkbox' ? e.checked : (k in NUM ? parseFloat(e.value) : e.value); }); return o; }
 function show() { Object.keys(NUM).forEach(k => { $('v_' + k).textContent = parseFloat($(k).value).toFixed(NUM[k]); }); }
 function apply(o) { KEYS.forEach(k => { const e = $(k); if (e.type === 'checkbox') e.checked = !!o[k]; else e.value = o[k]; }); show(); }
-function save() { localStorage.setItem('fx_summon2', JSON.stringify(read())); }
+function save() { localStorage.setItem('fx_summon3', JSON.stringify(read())); }
 async function play() {
   const o = read(); save();
   const done = await FX.summon(Object.assign({}, o, {shakeTarget: $('table')}));
