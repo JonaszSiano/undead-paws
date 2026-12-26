@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="pl">
 <head>
 <meta charset="utf-8">
@@ -20,6 +20,7 @@ button.ready{background:#2e8b57}
 .card img{width:100%;aspect-ratio:5/7;object-fit:cover;border-radius:6px;display:block}
 #info{padding:6px 14px;font-size:14px;line-height:1.5}
 .hide{display:none}
+.dim{color:#9b93b3}
 </style>
 </head>
 <body>
@@ -30,12 +31,15 @@ button.ready{background:#2e8b57}
   <input id="name" maxlength="20" placeholder="np. Mordo" autocomplete="off">
   <button onclick="join()">Dołącz do lobby</button>
   <div id="err"></div>
+  <div id="who" style="margin-top:14px;font-size:14px"></div>
 </div>
 
 <div id="lobby" class="box hide">
   <div>Jesteś w lobby jako <b id="me"></b> (<span id="slot"></span>).</div>
   <div style="margin:8px 0;color:#9b93b3">Kliknij Ready, kiedy jesteś gotowy. Host zobaczy Twój status.</div>
   <button id="readyBtn" onclick="toggleReady()">Ready</button>
+  <button onclick="leave()" style="background:#7a2b3a">Wyjdź z lobby</button>
+  <div id="who2" style="margin-top:14px;font-size:14px"></div>
 </div>
 
 <div id="game" class="hide">
@@ -51,6 +55,25 @@ if (!token) { token = (crypto.randomUUID ? crypto.randomUUID() : Math.random().t
 $('name').value = localStorage.getItem('up_name') || '';
 let slot = null, ready = false, es = null, lastView = null;
 
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function drawWho(p){
+  const rows = ['a','b'].map(s => {
+    const d = p[s];
+    if (!d) return `<div class="dim">Miejsce ${s === 'a' ? 1 : 2}: wolne</div>`;
+    const st = !d.online ? 'offline' : d.ready ? '<span class="ok">READY</span>' : 'nie gotowy';
+    return `<div><b>${esc(d.name)}</b> - ${st}</div>`;
+  }).join('');
+  const html = '<div style="color:#9b93b3;margin-bottom:4px">Przy stole:</div>' + rows;
+  $('who').innerHTML = html; $('who2').innerHTML = html;
+}
+const watch = new EventSource('/lobby-events');
+watch.addEventListener('presence', e => drawWho(JSON.parse(e.data)));
+async function leave(){
+  await post('/api/leave', {token});
+  if (es) es.close();
+  slot = null; ready = false; lastView = null; stage();
+  $('conn').textContent = 'wyszedłeś z lobby'; $('conn').className = 'bad';
+}
 function show(stage){
   $('join').classList.toggle('hide', stage !== 'join');
   $('lobby').classList.toggle('hide', stage !== 'lobby');
@@ -106,3 +129,4 @@ function ping(){
 </script>
 </body>
 </html>
+

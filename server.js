@@ -1,4 +1,4 @@
-// Undead Paws - serwer lobby: pliki statyczne, jeden QR, dołączanie (nazwa + Ready), SSE.
+﻿// Undead Paws - serwer lobby: pliki statyczne, jeden QR, dołączanie (nazwa + Ready), SSE.
 const http = require('http');
 const fs = require('fs');
 const os = require('os');
@@ -14,6 +14,7 @@ const lobby = {a: null, b: null};               // {token, name, ready}
 const phones = {a: new Set(), b: new Set()};    // otwarte strumienie SSE
 const views = {a: null, b: null};               // ostatni widok gracza
 const hostClients = new Set();
+const watchers = new Set();                     // publiczny podgląd lobby (status.html, telefony)
 
 function lanIps() {
   const out = [];
@@ -30,7 +31,7 @@ const sse = (res, event, data) => res.write(`event: ${event}\ndata: ${JSON.strin
 const presence = () => Object.fromEntries(SLOTS.map(s => [s, lobby[s]
   ? {name: lobby[s].name, ready: lobby[s].ready, online: phones[s].size > 0} : null]));
 const pushHost = (event, data) => hostClients.forEach(r => sse(r, event, data));
-const pushPresence = () => pushHost('presence', presence());
+const pushPresence = () => { pushHost('presence', presence()); watchers.forEach(r => sse(r, 'presence', presence())); };
 const slotOf = token => SLOTS.find(s => lobby[s] && lobby[s].token === token);
 
 function readBody(req) {
@@ -40,6 +41,7 @@ function readBody(req) {
     req.on('end', () => { try { resolve(s ? JSON.parse(s) : {}); } catch (e) { reject(e); } });
   });
 }
+const publicBase = req => `${(req.headers['x-forwarded-proto'] || 'https').split(',')[0].trim()}://${req.headers['x-forwarded-host'] || req.headers.host}`;
 const baseUrl = () => { const ips = lanIps(); return `http://${ips.length ? ips[0].address : 'localhost'}:${PORT}`; };
 const json = (res, code, obj) => { res.statusCode = code; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(obj)); };
 
@@ -49,13 +51,13 @@ const server = http.createServer(async (req, res) => {
 
   // Wejścia przez proxy/tunel (publiczne) nie mają dostępu do panelu hosta.
   const viaProxy = !!(req.headers['x-forwarded-for'] || req.headers['cf-connecting-ip'] || req.headers['x-forwarded-host']);
-  const HOST_ONLY = ['/', '/index.html', '/host-events', '/api/host/state', '/api/host/reset', '/api/info', '/qr'];
+  const HOST_ONLY = ['/', '/index.html', '/host-events', '/api/host/state', '/api/host/reset', '/api/info'];
   if (viaProxy && HOST_ONLY.includes(u.pathname)) { res.statusCode = 403; return res.end('host only'); }
 
   if (u.pathname === '/api/info') return json(res, 200, {base: baseUrl(), ips: lanIps(), presence: presence()});
 
   if (u.pathname === '/qr') {                       // jeden QR do lobby
-    const png = await QRCode.toBuffer(`${baseUrl()}/play.html`, {width: 260, margin: 1});
+    const png = await QRCode.toBuffer(`${viaProxy ? publicBase(req) : baseUrl()}/play.html`, {width: 260, margin: 1});
     res.setHeader('Content-Type', 'image/png');
     res.setHeader('Cache-Control', 'no-store');
     return res.end(png);
@@ -67,7 +69,22 @@ const server = http.createServer(async (req, res) => {
     req.on('close', () => hostClients.delete(res));
     return;
   }
-  if (u.pathname === '/api/join' && req.method === 'POST') {
+  if (u.pathname === '/lobby-events') {            // publiczny podgląd (bez tokena)
+    res.writeHead(200, {'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive'});
+    watchers.add(res);
+    sse(res, 'presence', presence());
+    req.on('close', () => watchers.delete(res));
+    return;
+  }
+  if (u.pathname === '/api/lobby') return json(res, 200, presence());
+  if (u.pathname === '/api/leave' && req.method === 'POST') {
+    try {
+      const b = await readBody(req);
+      const s = slotOf(String(b.token || ''));
+      if (s) { console.log(`[leave] ${lobby[s].name}`); phones[s].forEach(r => { sse(r, 'kicked', {}); r.end(); }); phones[s].clear(); lobby[s] = null; views[s] = null; pushPresence(); }
+      return json(res, 200, {ok: true});
+    } catch (e) { return json(res, 400, {error: 'bad'}); }
+  }  if (u.pathname === '/api/join' && req.method === 'POST') {
     try {
       const b = await readBody(req);
       const tk = String(b.token || '').slice(0, 64);
@@ -149,6 +166,7 @@ const server = http.createServer(async (req, res) => {
 setInterval(() => {
   SLOTS.forEach(s => phones[s].forEach(r => r.write(': ping\n\n')));
   hostClients.forEach(r => r.write(': ping\n\n'));
+  watchers.forEach(r => r.write(': ping\n\n'));
 }, 15000);
 
 server.listen(PORT, '0.0.0.0', () => {
@@ -156,3 +174,4 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log('Host (komputer):  http://localhost:' + PORT + '/');
   lanIps().forEach(i => console.log(`Sieć ${i.name}: http://${i.address}:${PORT}/`));
 });
+

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Undead Paws - status lobby</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{margin:0;background:#15121c;color:#e8e4f0;font-family:Segoe UI,Arial,sans-serif;text-align:center;padding:20px}
+h1{font-size:22px;margin:0 0 10px}
+img{background:#fff;border-radius:8px;width:240px;height:240px}
+.row{max-width:420px;margin:8px auto;padding:10px 14px;background:#241e33;border-radius:8px;display:flex;justify-content:space-between;font-size:18px}
+.ok{color:#7be495}.bad{color:#ff6b6b}.dim{color:#9b93b3}
+a{color:#b8a9e6}
+</style>
+</head>
+<body>
+<h1>Undead Paws - lobby</h1>
+<div class="dim">Zeskanuj kod telefonem, wpisz nazwę i kliknij Ready.</div>
+<p><img id="qr" alt="QR"></p>
+<div id="url" class="dim"></div>
+<div id="rows"></div>
+<div class="dim" id="conn" style="margin-top:14px">łączenie…</div>
+<script>
+const $ = id => document.getElementById(id);
+$('qr').src = '/qr?t=' + Date.now();
+$('url').innerHTML = 'lub wejdź na: <a href="/play.html">' + location.origin + '/play.html</a>';
+const labels = {a: 'Miejsce 1', b: 'Miejsce 2'};
+function draw(p){
+  $('rows').innerHTML = Object.keys(labels).map(s => {
+    const d = p[s];
+    if (!d) return `<div class="row"><span class="dim">${labels[s]}</span><span class="dim">wolne</span></div>`;
+    const st = !d.online ? '<span class="bad">offline</span>' : d.ready ? '<span class="ok">READY</span>' : '<span class="dim">nie gotowy</span>';
+    return `<div class="row"><span><b></b></span>${st}</div>`.replace('<b></b>', '<b>' + esc(d.name) + '</b>');
+  }).join('');
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const es = new EventSource('/lobby-events');
+es.onopen = () => { $('conn').textContent = 'na żywo'; $('conn').className = 'ok'; };
+es.onerror = () => { $('conn').textContent = 'brak połączenia, ponawiam…'; $('conn').className = 'bad'; };
+es.addEventListener('presence', e => draw(JSON.parse(e.data)));
+</script>
+</body>
+</html>
