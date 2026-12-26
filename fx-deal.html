@@ -84,6 +84,7 @@ async function play() {
   const n = o.players_n; shown = new Array(n).fill(0); deckShown = o.deck_n; renderPlayers();
   const total = n * o.cardsEach;
   const done = await FX.deal({deckEl: $('deck'), targets: [...document.querySelectorAll('#players .pl .backs')], cardsEach: o.cardsEach, order: o.order,
+    count: n, getTarget: i => document.querySelectorAll('#players .pl .backs')[i],
     stepMs: o.stepMs, flightMs: o.flightMs, arc: o.arc, spin: o.spin,
     onLaunch: k => { deckShown = Math.max(0, o.deck_n - (k + 1)); $('deckN').textContent = deckShown; },
     onLand: i => { shown[i]++; renderPlayers(); }});
