@@ -33,7 +33,7 @@ const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.f
 
 function createGame(entries, onChange, opts) {
   // czasy sceny z Lontem (ms); testy podają krótsze
-  const K = Object.assign({introMs: 1500, fuseWithMs: 9000, fuseWithoutMs: 4500, explodeMs: 2800, defuseMs: 300}, opts || {});
+  const K = Object.assign({introMs: 1500, fuseWithMs: 9000, fuseWithoutMs: 4500, explodeMs: 2800, defuseMs: 300, openingMs: null, dealStepMs: 110}, opts || {});
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   let uid = 0;
   const mk = t => ({id: ++uid, t});
@@ -63,6 +63,12 @@ function createGame(entries, onChange, opts) {
   g.shuffleSeq = 1;                     // pierwsze tasowanie przy starcie partii
   g.cur = Math.floor(Math.random() * g.players.length);
   log(`Gra rozpoczęta. Zaczyna ${g.players[g.cur].name}.`);
+  // otwarcie partii: ekran stołu tasuje talię i rozdaje karty; na ten czas gra jest zablokowana
+  const openingMs = K.openingMs != null ? K.openingMs : 1900 + g.players.length * (1 + START_CARDS) * K.dealStepMs + 900;
+  if (openingMs > 0) {
+    g.busy = true; g.opening = true;
+    g.openT = setTimeout(() => { g.busy = false; g.opening = false; changed(); }, openingMs);
+  }
 
   // ---------- decyzje graczy ----------
   function openPrompt(p, data, resolve, o) {
@@ -253,7 +259,7 @@ function createGame(entries, onChange, opts) {
       if (ids.length === 1 && c && c.t === 'nope' && p.alive) { playNope(p, c); return OK; }
       return err('Trwa okno Veto. Możesz tylko zagrać Veto!.');
     }
-    if (g.busy && !g.prompt) return err('Lont się pali. Poczekaj.');
+    if (g.busy && !g.prompt) return err(g.opening ? 'Trwa rozdanie kart. Poczekaj.' : 'Lont się pali. Poczekaj.');
     if (g.prompt) return err('Czekamy na decyzję gracza ' + g.players.find(x => x.slot === g.prompt.slot).name + '.');
     if (new Set(ids).size !== ids.length) return err('Zła selekcja.');
     const cards = ids.map(id => p.hand.find(c => c.id === id));
@@ -333,7 +339,7 @@ function createGame(entries, onChange, opts) {
       players: g.players.map((p, i) => ({name: p.name, count: p.hand.length, alive: p.alive, cur: i === g.cur && !g.over})),
       deckCount: g.deck.length, discardCount: g.discard.length,
       discardTop: top ? {n: top.eff ? `${cn(top)} (jako ${T[top.eff].n})` : cn(top), img: imgOf(top.t)} : null,
-      lastPlay: g.lastPlay, shuffleSeq: g.shuffleSeq, cur: cur.name, turnsLeft: g.turnsLeft, yourTurn: !!me && me === cur && me.alive && !g.over,
+      lastPlay: g.lastPlay, shuffleSeq: g.shuffleSeq, opening: !!g.opening, cur: cur.name, turnsLeft: g.turnsLeft, yourTurn: !!me && me === cur && me.alive && !g.over,
       pending: g.pending ? {label: g.pending.label, by: g.pending.by, nopes: g.pending.nopes, active: g.pending.nopes % 2 === 0, msLeft: Math.max(0, g.pending.endsAt - Date.now())} : null,
       prompt: g.prompt && me && g.prompt.slot === me.slot ? {...g.prompt.data, msLeft: Math.max(0, g.prompt.endsAt - Date.now())} : null,
       waitingOn: g.prompt ? g.players.find(p => p.slot === g.prompt.slot).name : null,
@@ -341,7 +347,7 @@ function createGame(entries, onChange, opts) {
       log: g.log.slice(-25)
     };
   }
-  function destroy() { if (g.pending) clearTimeout(g.pending.t); if (g.prompt) clearTimeout(g.prompt.t); g.over = true; g.destroyed = true; }
+  function destroy() { if (g.pending) clearTimeout(g.pending.t); if (g.prompt) clearTimeout(g.prompt.t); g.over = true; g.destroyed = true; clearTimeout(g.openT); }
 
   return {act, viewFor, destroy, state: g};
 }

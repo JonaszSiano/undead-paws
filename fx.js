@@ -6,7 +6,7 @@
   const DEFAULTS = {
     style: 'riffle', count: 45, duration: 1700, riffles: 1, cardW: 130,
     thick: 0.8, tilt: 13.5, spread: 0.62, lift: 22, easing: 'linear',
-    backUrl: '/assets/placeholders/back.svg'
+    backUrl: '/assets/cards/back.jpg'
   };
   let runId = 0;
 

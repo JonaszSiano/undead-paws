@@ -86,7 +86,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#120f1c;color:#eee9f7;
   <div id="game" class="hide">
     <div id="players"></div>
     <div id="center">
-      <div class="pile"><div class="c"><img src="/assets/placeholders/back.svg" alt=""></div><div>Talia: <b id="deckN">0</b></div></div>
+      <div class="pile"><div class="c"><img src="/assets/cards/back.jpg" alt=""></div><div>Talia: <b id="deckN">0</b></div></div>
       <div id="played" class="empty"><div class="c"><img id="pimg" alt=""></div><div class="by" id="pby"></div><div class="nm" id="pnm"></div></div>
       <div class="pile"><div class="c" id="dimgbox"></div><div>Odrzucone: <b id="discN">0</b></div></div>
     </div>
@@ -103,6 +103,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#120f1c;color:#eee9f7;
 <script src="/fx.js"></script>
 <script src="/fx-summon.js"></script>
 <script src="/fx-bomb.js"></script>
+<script src="/fx-deal.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -148,7 +149,26 @@ async function playShuffle(count) {
 function maybeShuffle(t) {
   if (!t.shuffleSeq) return;
   if (lastShuf === null) lastShuf = t.log.length <= 3 ? 0 : t.shuffleSeq;   // dołączenie w trakcie gry: bez animacji
-  if (t.shuffleSeq > lastShuf) { lastShuf = t.shuffleSeq; playShuffle(t.deckCount); }
+  if (t.shuffleSeq > lastShuf) {
+    lastShuf = t.shuffleSeq;
+    if (t.opening && t.shuffleSeq === 1) { openingSequence(t); return; }      // start partii: tasowanie, potem rozdanie kart
+    playShuffle(t.deckCount);
+  }
+}
+
+// start partii: talia tasuje się w całości (z kartami, które zaraz trafią do rąk), potem karty lecą do graczy
+let dealing = false, dealShown = [], dealDeck = 0;
+async function openingSequence(t) {
+  const per = Math.max(...t.players.map(p => p.count)), fullDeck = t.deckCount + t.players.reduce((a, p) => a + p.count, 0);
+  dealing = true; dealShown = t.players.map(() => 0); dealDeck = fullDeck; renderPlayers(t); $('deckN').textContent = dealDeck;
+  const safety = setTimeout(() => { dealing = false; if (state) { renderPlayers(state); $('deckN').textContent = state.deckCount; } }, 20000);
+  try {
+    await playShuffle(fullDeck);
+    await new Promise(r => setTimeout(r, 250));
+    await FX.deal({deckEl: document.querySelector('#center .pile .c'), targets: [...document.querySelectorAll('#players .pl .backs')], cardsEach: per,
+      onLaunch: () => { dealDeck = Math.max(0, dealDeck - 1); $('deckN').textContent = dealDeck; },
+      onLand: i => { dealShown[i]++; if (state) renderPlayers(state); }});
+  } finally { clearTimeout(safety); dealing = false; if (state) { renderPlayers(state); $('deckN').textContent = state.deckCount; } }
 }
 
 function drawLobby(p){
@@ -159,7 +179,11 @@ function drawLobby(p){
     return `<div class="slot"><b>${esc(d.name)}</b>${st}</div>`;
   }).join('') + '<div id="hint">Gdy wszyscy mają Ready, ktoś klika „Start gry” na telefonie.</div>';
 }
-function backs(n){ const k = Math.min(n, 8); return '<img src="/assets/placeholders/back.svg" alt="">'.repeat(k); }
+function backs(n){ const k = Math.min(n, 8); return '<img src="/assets/cards/back.jpg" alt="">'.repeat(k); }
+function renderPlayers(t){
+  $('players').innerHTML = t.players.map((p, i) => { const c = dealing ? (dealShown[i] || 0) : p.count;
+    return `<div class="pl ${p.cur && !dealing ? 'cur' : ''} ${p.alive ? '' : 'dead'}"><div class="nm">${esc(p.name)}</div><div class="ct">${p.alive ? c + ' kart' : 'martwy'}</div><div class="backs">${p.alive ? backs(c) : ''}</div></div>`; }).join('');
+}
 
 function drawTable(t){
   state = t;
@@ -167,8 +191,8 @@ function drawTable(t){
   maybeEffect(t);
   maybeBomb(t);
   $('lobby').classList.add('hide'); $('game').classList.remove('hide');
-  $('players').innerHTML = t.players.map(p => `<div class="pl ${p.cur ? 'cur' : ''} ${p.alive ? '' : 'dead'}"><div class="nm">${esc(p.name)}</div><div class="ct">${p.alive ? p.count + ' kart' : 'martwy'}</div><div class="backs">${p.alive ? backs(p.count) : ''}</div></div>`).join('');
-  $('deckN').textContent = t.deckCount; $('discN').textContent = t.discardCount;
+  renderPlayers(t);
+  $('deckN').textContent = dealing ? dealDeck : t.deckCount; $('discN').textContent = t.discardCount;
   $('dimgbox').innerHTML = t.discardTop ? `<img src="/assets/cards/${t.discardTop.img}.jpg" alt="">` : '';
 
   const lp = t.lastPlay, pl = $('played');
@@ -197,7 +221,7 @@ function drawTable(t){
   $('over').classList.toggle('hide', !t.over);
   if (t.over) $('winner').textContent = 'Wygrywa ' + t.winner + '!';
 }
-function toLobby(){ state = null; lastSeq = -1; lastShuf = null; lastFx = null; lastBombSeq = null; bombCtl = null; FX.stop(); FX.summonStop(); FX.bombStop(); $('shuf').classList.add('hide'); $('game').classList.add('hide'); $('lobby').classList.remove('hide'); $('over').classList.add('hide'); }
+function toLobby(){ state = null; lastSeq = -1; lastShuf = null; lastFx = null; lastBombSeq = null; bombCtl = null; dealing = false; FX.dealStop(); FX.stop(); FX.summonStop(); FX.bombStop(); $('shuf').classList.add('hide'); $('game').classList.add('hide'); $('lobby').classList.remove('hide'); $('over').classList.add('hide'); }
 
 const es = new EventSource('/lobby-events');
 es.onopen = () => { $('conn').textContent = ''; };

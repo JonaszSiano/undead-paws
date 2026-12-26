@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Undead Paws - efekt rozdania kart</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 50% 30%,#2a2142 0%,#120f1c 75%);color:#eee9f7;font-family:Segoe UI,Arial,sans-serif;height:100vh;overflow:hidden}
+#app{position:absolute;inset:0 340px 0 0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:3vh 2vw}
+#players{display:flex;gap:1.2vw;justify-content:center;flex-wrap:wrap}
+.pl{min-width:14vw;padding:.8vh 1.4vw;background:#241e33;border-radius:12px;text-align:center}
+.pl .nm{font-size:2.2vh;font-weight:600}
+.pl .ct{font-size:1.7vh;color:#b8a9e6}
+.backs{display:flex;justify-content:center;margin-top:.4vh;height:3.4vw}
+.backs img{height:100%;margin-left:-1.2vw;border-radius:3px}
+.backs img:first-child{margin-left:0}
+.center{flex:1;display:flex;align-items:center;justify-content:center}
+.pile{text-align:center;font-size:1.8vh;color:#b8a9e6}
+.pile .c{width:10vw;aspect-ratio:5/7;border-radius:10px;overflow:hidden;background:#3b3157;border:3px solid #7a6aa8;margin:0 auto .6vh}
+.pile .c img{width:100%;height:100%;object-fit:cover;display:block}
+#panel{position:absolute;right:0;top:0;bottom:0;width:340px;background:#1f1a2b;border-left:1px solid #3a3150;padding:12px;overflow:auto;z-index:100}
+h1{font-size:16px;margin:0 0 8px}
+label{display:block;font-size:12px;color:#b8a9e6;margin-top:10px}
+label span{float:right;color:#fff}
+input[type=range]{width:100%}
+select{width:100%;background:#2f2745;color:#fff;border:1px solid #5b46a0;border-radius:6px;padding:6px}
+button{background:#5b46a0;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-size:15px;width:100%;margin-top:8px;cursor:pointer}
+button.alt{background:#3a3150}
+button:hover{filter:brightness(1.2)}
+textarea{width:100%;height:90px;margin-top:6px;background:#120f19;color:#bdb5d1;border:1px solid #3a3150;border-radius:6px;font-size:11px}
+.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px}
+.dim{color:#9b93b3;font-size:12px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="players"></div>
+  <div class="center"><div class="pile"><div class="c" id="deck"><img src="/assets/cards/back.jpg" alt=""></div>Talia: <b id="deckN"></b></div></div>
+  <div class="dim">Karty lecą z talii do graczy. Liczby i rewersy w panelach rosną z każdą kartą, a talia maleje.</div>
+</div>
+<div id="panel">
+  <h1>Efekt: rozdanie kart</h1>
+  <button onclick="play()">Rozdaj (spacja)</button>
+  <div class="chk"><input type="checkbox" id="loop"><label style="margin:0;color:#eee9f7">Zapętl</label></div>
+  <label>Liczba graczy <span id="v_players"></span></label><input type="range" id="players_n" min="1" max="5" step="1">
+  <label>Kart na gracza <span id="v_cardsEach"></span></label><input type="range" id="cardsEach" min="1" max="10" step="1">
+  <label>Kart w talii przed rozdaniem <span id="v_deck"></span></label><input type="range" id="deck_n" min="10" max="70" step="1">
+  <label>Kolejność</label>
+  <select id="order"><option value="round">Po jednej karcie każdemu, w kółko</option><option value="seq">Najpierw jeden gracz dostaje wszystkie</option></select>
+  <label>Odstęp między kartami (ms) <span id="v_stepMs"></span></label><input type="range" id="stepMs" min="30" max="400" step="5">
+  <label>Czas lotu karty (ms) <span id="v_flightMs"></span></label><input type="range" id="flightMs" min="200" max="1200" step="20">
+  <label>Wysokość łuku lotu (px) <span id="v_arc"></span></label><input type="range" id="arc" min="0" max="200" step="2">
+  <label>Obrót w locie (stopnie) <span id="v_spin"></span></label><input type="range" id="spin" min="0" max="40" step="1">
+  <button class="alt" onclick="stopFx()">Przerwij</button>
+  <button class="alt" onclick="resetDefaults()">Przywróć domyślne</button>
+  <button class="alt" onclick="exportSettings()">Pokaż ustawienia do skopiowania</button>
+  <textarea id="out" readonly placeholder="Tu pojawią się ustawienia. Skopiuj je i wklej w czacie."></textarea>
+  <div class="dim" style="margin-top:8px">Rewers: lokalnie z <code>assets/cards/back.jpg</code>, publicznie nasz placeholder.</div>
+</div>
+<script src="/fx.js"></script>
+<script src="/fx-deal.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const KEYS = ['players_n', 'cardsEach', 'deck_n', 'order', 'stepMs', 'flightMs', 'arc', 'spin'];
+const NUM = {players_n: 0, cardsEach: 0, deck_n: 0, stepMs: 0, flightMs: 0, arc: 0, spin: 0};
+const SHOW = {players_n: 'players', deck_n: 'deck'};
+const DEFAULTS = {players_n: 4, cardsEach: 8, deck_n: 61, order: 'round', stepMs: 110, flightMs: 520, arc: 70, spin: 14};
+const NAMES = ['Agusia', 'Mordeczka', 'Gracz 3', 'Gracz 4', 'Gracz 5'];
+let shown = [], deckShown = 0;
+function load() { let s = {}; try { s = JSON.parse(localStorage.getItem('fx_deal') || '{}'); } catch (e) {} return Object.assign({}, DEFAULTS, s); }
+function read() { const o = {}; KEYS.forEach(k => { const e = $(k); o[k] = (k in NUM) ? parseFloat(e.value) : e.value; }); return o; }
+function show() { Object.keys(NUM).forEach(k => { $('v_' + (SHOW[k] || k)).textContent = parseFloat($(k).value).toFixed(0); }); }
+function apply(o) { KEYS.forEach(k => { $(k).value = o[k]; }); show(); }
+function save() { localStorage.setItem('fx_deal', JSON.stringify(read())); }
+function backs(n) { return '<img src="/assets/cards/back.jpg" alt="">'.repeat(Math.min(n, 8)); }
+function renderPlayers() {
+  $('players').innerHTML = shown.map((c, i) => `<div class="pl"><div class="nm">${NAMES[i]}</div><div class="ct">${c} kart</div><div class="backs">${backs(c)}</div></div>`).join('');
+  $('deckN').textContent = deckShown;
+}
+async function play() {
+  const o = read(); save();
+  FX.dealStop();
+  const n = o.players_n; shown = new Array(n).fill(0); deckShown = o.deck_n; renderPlayers();
+  const total = n * o.cardsEach;
+  const done = await FX.deal({deckEl: $('deck'), targets: [...document.querySelectorAll('#players .pl .backs')], cardsEach: o.cardsEach, order: o.order,
+    stepMs: o.stepMs, flightMs: o.flightMs, arc: o.arc, spin: o.spin,
+    onLaunch: k => { deckShown = Math.max(0, o.deck_n - (k + 1)); $('deckN').textContent = deckShown; },
+    onLand: i => { shown[i]++; renderPlayers(); }});
+  if (done && $('loop').checked) setTimeout(() => { if ($('loop').checked) play(); }, 900);
+}
+function stopFx() { $('loop').checked = false; FX.dealStop(); }
+function resetDefaults() { apply(DEFAULTS); save(); play(); }
+function exportSettings() { $('out').value = JSON.stringify(read(), null, 2); $('out').select(); }
+KEYS.forEach(k => $(k).addEventListener('input', () => { show(); save(); }));
+KEYS.forEach(k => $(k).addEventListener('change', play));
+$('loop').addEventListener('change', () => { if ($('loop').checked) play(); });
+document.addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); play(); } });
+apply(load());
+const o0 = read(); shown = new Array(o0.players_n).fill(0); deckShown = o0.deck_n; renderPlayers();
+setTimeout(play, 500);
+</script>
+</body>
+</html>
