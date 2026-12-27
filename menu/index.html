@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8"><title>Exploding Kittens: Zombies</title>
+<style>
+*{margin:0;box-sizing:border-box}
+html,body{height:100%;background:#000;overflow:hidden;font-family:"Trebuchet MS",sans-serif}
+#bg{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
+@font-face{font-family:Creepster;src:url(Creepster.ttf)}
+#title{position:fixed;left:50%;top:5vh;transform:translateX(-50%);text-align:center;pointer-events:none;z-index:2;white-space:nowrap;font-family:Creepster,Impact,sans-serif;text-transform:uppercase}
+#fire{font-size:4.2vw;letter-spacing:.06em;line-height:1;background:linear-gradient(to top,#c81800 0%,#ff5a00 40%,#ffc020 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:.1vw #4a0800;filter:drop-shadow(0 0 .6vw rgba(255,90,0,.8))}
+#zombie{font-size:6.75vw;letter-spacing:.08em;line-height:1;display:inline-block;background:linear-gradient(to bottom,#c7f26a 0%,#7fc228 50%,#3b6e14 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:.14vw #1c3a0a;filter:drop-shadow(0 .3vw .2vw #0b1a04) drop-shadow(0 0 1vw rgba(120,255,60,.35))}.drift{position:fixed;left:0;width:200vw;pointer-events:none;z-index:1;background-repeat:repeat-x;background-size:100vw 100%;will-change:transform;animation:drift linear infinite}
+@keyframes drift{to{transform:translateX(-100vw)}}
+#clouds1{top:0;height:46vh;opacity:.13;animation-duration:260s}
+#clouds2{top:6vh;height:34vh;opacity:.09;animation-duration:420s}
+#fog1{top:48vh;height:52vh;opacity:.14;animation-duration:900s}
+#fog2{top:56vh;height:44vh;opacity:.10;animation-duration:1500s}#menu{position:fixed;left:4vw;top:6vh;display:flex;flex-direction:column;gap:1.2vh;min-width:20vw;z-index:5}
+.item{font-size:clamp(20px,2.8vw,40px);letter-spacing:.25em;padding:.25em .7em;border-left:.15em solid transparent;color:#9aa0b5;text-transform:uppercase;transition:.12s;text-shadow:0 0 8px #000,0 0 8px #000;cursor:pointer}
+.item.sel{color:#fff;border-left-color:#ffb300;background:linear-gradient(90deg,rgba(255,179,0,.38),rgba(255,179,0,0));transform:translateX(.5em);text-shadow:0 0 14px #ffb300,0 0 6px #000}
+.item small{display:block;font-size:.4em;letter-spacing:.2em;margin-top:.3em;color:#ffd166}
+#msg{position:fixed;left:4vw;bottom:5vh;font-size:clamp(14px,1.6vw,22px);color:#ffd166;text-shadow:0 0 8px #000,0 0 8px #000;min-height:1.5em;z-index:5}
+#hint{position:fixed;bottom:6px;right:10px;font-size:12px;color:#8a8fa5;text-shadow:0 0 4px #000;z-index:5}
+
+#qrbox{position:fixed;right:2vw;top:3vh;z-index:6;text-align:center;font-family:Creepster,Impact,sans-serif;letter-spacing:.08em}
+#qrbox .in{background:#fff;padding:.7vw;border-radius:.8vw;box-shadow:0 0 1.6vw rgba(120,255,60,.35),0 0 .6vw #000}
+#qrbox img{display:block;width:13vw;height:13vw}
+#qrcap{margin-top:.6vw;font-size:1.3vw;color:#c7f26a;text-shadow:0 0 6px #000,0 0 6px #000}
+#roster{margin-top:1.4vw;display:flex;flex-direction:column;align-items:center;gap:.5vw;font-family:"Trebuchet MS",sans-serif;text-transform:none;letter-spacing:.04em}
+.rrow{display:inline-flex;align-items:center;gap:.9vw;font-size:2vw;font-weight:700;color:#fff;text-shadow:0 0 8px #000,0 0 8px #000,0 2px 3px #000}
+.rrow img{width:3vw;height:3vw;border-radius:50%;object-fit:cover;border:.2vw solid #c7f26a;background:#1a1526}
+.sq{width:1.6vw;height:1.6vw;border:.2vw solid #1a0a0a;border-radius:.25vw;background:#e02020;box-shadow:0 0 .9vw #e02020}
+.sq.on{background:#3ddc4a;box-shadow:0 0 .9vw #3ddc4a;border-color:#0a1a0c}
+.rrow .ai{font-size:.6em;color:#ffd166}
+#rhint{font-size:1.4vw;color:#ffd166;text-shadow:0 0 8px #000,0 0 8px #000}
+.item.dis{opacity:.5}
+</style></head><body>
+<img id="bg" src="bg.gif" alt="" onerror="this.style.display='none'">
+<div class="drift" id="clouds1"></div><div class="drift" id="clouds2"></div><div class="drift" id="fog1"></div><div class="drift" id="fog2"></div>
+<div id="title"><div id="fire">Exploding Kittens</div><div id="zombie">Zombies</div><div id="roster"></div></div>
+<div id="qrbox"><div class="in"><img id="qr" alt="QR"></div><div id="qrcap">Zeskanuj i dołącz</div></div>
+<div id="menu">
+ <div class="item sel" data-id="play">Play</div>
+ <div class="item" data-id="addai">Add AI</div>
+ <div class="item" data-id="rmai">Remove AI</div>
+ <div class="item" data-id="settings">Settings</div>
+ <div class="item" data-id="sound">Sound</div>
+</div>
+<div id="msg"></div>
+<div id="hint">↑ ↓ wybór &nbsp; ← → głośność &nbsp; Enter zatwierdź &nbsp; (muzyka startuje po pierwszym klawiszu)</div>
+<script>
+// ---------- menu ----------
+const items=[...document.querySelectorAll('.item')],msg=document.getElementById('msg'),sound=document.querySelector('[data-id=sound]'),playItem=document.querySelector('[data-id=play]');
+let i=0,vol=7,muted=false,ac;
+const music=new Audio('music.mp3');music.loop=true;let started=false;
+function applyMusic(){music.volume=vol/10;music.muted=muted}
+function startMusic(){if(started)return;started=true;applyMusic();music.play().catch(()=>{started=false})}
+addEventListener('keydown',startMusic);addEventListener('pointerdown',startMusic);
+function beep(f=520){if(muted||vol==0)return;ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();
+ o.type='square';o.frequency.value=f;g.gain.value=vol/10*.15;o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.06)}
+function render(){applyMusic();items.forEach((e,n)=>e.classList.toggle('sel',n==i));
+ const ps=players();playItem.innerHTML='Play<small>gracze: '+ps.length+'/4'+(ps.length<2?' (min. 2)':'')+'</small>';playItem.classList.toggle('dis',ps.length<2);
+ sound.innerHTML='Sound<small>'+(muted?'MUTE':'█'.repeat(vol)+'░'.repeat(10-vol)+' '+vol*10+'%')+'</small>'}
+function say(t){msg.textContent=t;clearTimeout(say.t);say.t=setTimeout(()=>msg.textContent='',3500)}
+function setVol(v){vol=Math.max(0,Math.min(10,v));muted=false;render();beep(700)}
+async function bot(action){
+ try{const r=await fetch('/api/host/bot',{method:'POST',body:JSON.stringify({action})});const d=await r.json().catch(()=>({}));
+  if(!r.ok){beep(200);say(d.error||'Błąd');return}beep(880)}catch(e){beep(200);say('Brak połączenia z serwerem.')}}
+function act(){const id=items[i].dataset.id;
+ if(id=='play'){
+  const ps=players();
+  if(ps.length<2){beep(200);say('Potrzeba co najmniej 2 graczy: zeskanuj QR albo dodaj AI.');return}
+  const nr=ps.filter(p=>!p.ready);
+  if(nr.length){beep(200);say('Nie są gotowi: '+nr.map(p=>p.name).join(', ')+'.');return}
+  beep(880);say('Start gry...');setTimeout(()=>{location.href='/fx-full.html?lobby=1'},400)}
+ else if(id=='addai')bot('add');
+ else if(id=='rmai')bot('remove');
+ else if(id=='settings'){beep(880);say('Ustawienia - wkrótce')}
+ else{muted=!muted;render();beep(700)}}
+addEventListener('keydown',e=>{const id=items[i].dataset.id;
+ if(e.key=='ArrowDown'){i=(i+1)%items.length;render();beep()}
+ else if(e.key=='ArrowUp'){i=(i+items.length-1)%items.length;render();beep()}
+ else if(id=='sound'&&e.key=='ArrowLeft')setVol(vol-1);
+ else if(id=='sound'&&e.key=='ArrowRight')setVol(vol+1);
+ else if(e.key=='Enter'||e.key==' ')act();
+ else return;
+ e.preventDefault()});
+items.forEach((e,n)=>{e.onmouseenter=()=>{i=n;render()};e.onclick=act});
+// ---------- lobby: QR + lista graczy (czerwony = nie gotowy, zielony = READY) ----------
+let lobbyP={};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function players(){return Object.keys(lobbyP).filter(s=>lobbyP[s]).map(s=>lobbyP[s])}
+function drawRoster(){const ps=players();
+ document.getElementById('roster').innerHTML=ps.length?ps.map(p=>'<div class="rrow"><span class="sq'+(p.ready?' on':'')+'"></span>'+(p.cat?'<img src="/assets/fx/cats/'+esc(p.cat)+'/avatar-idle.webp" alt="">':'')+'<span>'+esc(p.name)+(p.bot?' <span class="ai">AI</span>':'')+'</span></div>').join(''):'<div id="rhint">zeskanuj kod QR telefonem</div>';
+ render()}
+document.getElementById('qr').src='/qr?t='+Date.now();
+const lobbyEs=new EventSource('/lobby-events');
+lobbyEs.addEventListener('presence',e=>{lobbyP=JSON.parse(e.data);drawRoster()});
+render();
+
+// ---------- drifting clouds and fog (right to left, seamless tiles) ----------
+function tile(w,h,n,rx,ry,col,seed){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');
+ let r=seed;const rnd=()=>(r=(r*16807)%2147483647)/2147483647;
+ for(let k=0;k<n;k++){const x=rnd()*w,y=h*(.15+rnd()*.7),a=rx*(.6+rnd()*.9),b=ry*(.6+rnd()*.9);
+  for(const dx of[-w,0,w]){g.save();g.translate(x+dx,y);g.scale(1,b/a);
+   const gr=g.createRadialGradient(0,0,0,0,0,a);gr.addColorStop(0,'rgba('+col+',.55)');gr.addColorStop(.5,'rgba('+col+',.22)');gr.addColorStop(1,'rgba('+col+',0)');
+   g.fillStyle=gr;g.beginPath();g.arc(0,0,a,0,7);g.fill();g.restore()}}
+ return 'url('+c.toDataURL()+')'}
+document.getElementById('clouds1').style.backgroundImage=tile(2048,512,16,260,120,'190,200,235',11);
+document.getElementById('clouds2').style.backgroundImage=tile(2048,512,12,340,110,'170,180,215',23);
+document.getElementById('fog1').style.backgroundImage=tile(2048,512,12,420,130,'185,192,210',37);
+document.getElementById('fog2').style.backgroundImage=tile(2048,512,9,520,110,'170,178,198',51);</script></body></html>

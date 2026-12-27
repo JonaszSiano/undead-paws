@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Undead Paws - scena stolu (nagrobki, awatary, karty na rece)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 50% 30%,#2a2142 0%,#120f1c 75%);color:#eee9f7;font-family:Segoe UI,Arial,sans-serif;height:100vh;overflow:hidden}
+#app{position:absolute;inset:0 340px 0 0}
+#stage{position:absolute;left:50%;top:50%;width:min(100%,calc(100vh * 16 / 9));aspect-ratio:16/9;transform:translate(-50%,-50%);background:url(/assets/scenes/scene3.jpg) center/100% 100%;container-type:inline-size}
+.slab{position:absolute;left:0;top:0;width:100px;height:140px;transform-origin:0 0}
+.slab .c{width:100%;height:100%;border-radius:6px;position:relative;box-shadow:0 3px 0 #2a2140,0 6px 0 #2a2140,0 9px 0 #3b3157,0 12px 14px #0008}
+.slab .c img{width:100%;height:100%;object-fit:cover;display:block;border-radius:6px}
+#players{position:absolute;inset:0;z-index:2}
+.pl{position:absolute;transform:translate(-50%,-3.2cqw);text-align:center;white-space:nowrap;transition:opacity .6s,filter .6s}
+.pl.dead{opacity:.4;filter:grayscale(.7) brightness(.75)}
+.av{width:6.4cqw;height:6.4cqw;border-radius:50%;overflow:hidden;border:.32cqw solid #7a6aa8;background:transparent;position:relative;margin:.3cqw auto .2cqw;box-shadow:0 0 .6cqw #000a}
+.pl.cur .av{border-color:#ffd166;box-shadow:0 0 1.3cqw #ffd166aa}
+.av img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hand{position:relative;height:2.5cqw;width:12cqw;margin:.2cqw auto 0}
+.hand i{display:block;position:absolute;left:50%;bottom:0;height:2.2cqw;aspect-ratio:5/7;margin-left:-.79cqw;transform-origin:50% 190%;transform:rotate(var(--a));border-radius:3px;border:1px solid #000a;background:url(/assets/cards/back-mini.jpg) center/100% 100% #3b3157;box-shadow:0 0 3px #000a}
+.hand i.new{animation:pop .45s ease-out}
+@keyframes pop{from{opacity:0;transform:rotate(var(--a)) translateY(-3cqw) scale(.4)}to{opacity:1}}
+body.avedit .av{cursor:grab;outline:2px dashed #ffd166;outline-offset:3px;touch-action:none;z-index:6}
+body.avedit .hand{cursor:grab;outline:2px dashed #7bdcff;outline-offset:4px;touch-action:none;z-index:6}
+#panel{position:absolute;right:0;top:0;bottom:0;width:340px;background:#1f1a2b;border-left:1px solid #3a3150;padding:12px;overflow:auto;z-index:100}
+h1{font-size:16px;margin:0 0 8px}
+.prow{display:grid;grid-template-columns:1fr 92px 30px 28px 30px;gap:6px;align-items:center;margin-top:8px;font-size:13px}
+.prow .nm{font-weight:700}
+.prow b{text-align:center}
+select{background:#2f2745;color:#fff;border:1px solid #5b46a0;border-radius:6px;padding:4px;width:100%}
+button{background:#5b46a0;color:#fff;border:0;border-radius:8px;padding:8px 10px;font-size:14px;cursor:pointer}
+.prow button{padding:4px 0;font-size:16px}
+button.wide{width:100%;margin-top:8px}
+button.alt{background:#3a3150}
+button:hover{filter:brightness(1.2)}
+label{font-size:12px;color:#b8a9e6}
+textarea{width:100%;height:110px;margin-top:6px;background:#120f19;color:#bdb5d1;border:1px solid #3a3150;border-radius:6px;font-size:11px}
+.dim{color:#9b93b3;font-size:12px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <div class="slab" id="deckSlab"><div class="c"><img src="/assets/cards/back.jpg" alt=""></div></div>
+    <div class="slab" id="discSlab"><div class="c"><img src="/assets/cards/skip.jpg" alt=""></div></div>
+    <div id="players"></div>
+  </div>
+</div>
+<div id="panel">
+  <h1>Scena stołu: karty na ręce</h1>
+  <div class="dim">Dodawaj i odejmuj karty każdemu graczowi, żeby sprawdzić wachlarz.</div>
+  <div id="rows"></div>
+  <button class="wide" onclick="all(+1)">+1 karta wszystkim</button>
+  <button class="wide alt" onclick="all(-1)">−1 karta wszystkim</button>
+  <button class="wide alt" onclick="setAll([6,4,7,5])">Domyślnie (6, 4, 7, 5)</button>
+  <button class="wide alt" onclick="setAll([1,1,1,1])">Po jednej karcie</button>
+  <button class="wide alt" onclick="setAll([12,12,12,12])">Po 12 kart</button>
+  <button class="wide alt" onclick="setAll([20,20,20,20])">Po 20 kart (maksimum)</button>
+  <div style="display:flex;gap:8px;align-items:center;margin-top:14px"><input type="checkbox" id="avedit"><label style="margin:0;color:#eee9f7">Ustawianie awatarów i kart (przeciągaj)</label></div>
+  <button class="wide alt" onclick="showCfg()">Pokaż konfigurację</button>
+  <button class="wide alt" onclick="resetPos()">Resetuj pozycje</button>
+  <textarea id="cfg" readonly placeholder="Konfiguracja awatarów i kart."></textarea>
+  <div class="dim" style="margin-top:8px">Kolejność graczy: Damian, Aga, Agusia, Mordeczka. Rewersy mają maksimum 20 sztuk na gracza.</div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const CATS = '/assets/fx/cats';
+const SLABS = {deckSlab: [[423, 249], [600, 249], [600, 496], [423, 496]], discSlab: [[746.4, 249], [923.6, 249], [923.6, 496], [746.4, 496]]};
+function homography(src, dst) {
+  const A = [], B = [];
+  for (let i = 0; i < 4; i++) { const [x, y] = src[i], [u, v] = dst[i];
+    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); B.push(u); A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); B.push(v); }
+  for (let c = 0; c < 8; c++) { let p = c; for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    [A[c], A[p]] = [A[p], A[c]]; [B[c], B[p]] = [B[p], B[c]];
+    for (let r = 0; r < 8; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let k = c; k < 8; k++) A[r][k] -= f * A[c][k]; B[r] -= f * B[c]; } }
+  return B.map((b, i) => b / A[i][i]);
+}
+function layoutSlabs() {
+  const k = $('stage').getBoundingClientRect().width / 1344;
+  Object.keys(SLABS).forEach(id => { const el = $(id), W = el.offsetWidth, H = el.offsetHeight;
+    const m = homography([[0, 0], [W, 0], [W, H], [0, H]], SLABS[id].map(p => [p[0] * k, p[1] * k]));
+    el.style.transform = `matrix3d(${m[0]},${m[3]},0,${m[6]},${m[1]},${m[4]},0,${m[7]},0,0,1,0,${m[2]},${m[5]},0,1)`; });
+}
+// gracze: imie, kot, liczba kart, srodek x i y awatara (px obrazu 1344x756), nachylenie plyty (stopnie)
+const PL = [{n: 'Damian', cat: 'niebieski', c: 6, x: 338, y: 128, r: -4.8}, {n: 'Aga', cat: 'sfinks', c: 4, x: 558, y: 124, r: -1.5},
+            {n: 'Agusia', cat: 'szary', c: 7, x: 785, y: 123, r: 1}, {n: 'Mordeczka', cat: 'czarny', c: 5, x: 1006, y: 132, r: 5.5, cur: true}];
+PL.forEach(p => { p.dead = false; });
+const MAXC = 20;
+const AV_DEF = [[-0.9, -6.1], [-2.7, -16], [-0.9, -14.2], [-0.9, -13.3]];
+const HAND_DEF = [[-2.7, -44.6], [-6.4, -54.6], [-3.6, -55.5], [-5.5, -54.6]];
+let AVOFF = AV_DEF.map(a => a.slice()), HANDOFF = HAND_DEF.map(a => a.slice()), drag = null, fresh = {};
+try { const s = JSON.parse(localStorage.getItem('fx_bomb_av2') || 'null'); if (Array.isArray(s) && s.length === 4) AVOFF = s; } catch (e) {}
+try { const s = JSON.parse(localStorage.getItem('fx_bomb_hand') || 'null'); if (Array.isArray(s) && s.length === 4) HANDOFF = s; } catch (e) {}
+const u = v => (v / 13.44).toFixed(3) + 'cqw';
+const avTf = i => `translate(${u(AVOFF[i][0])},${u(AVOFF[i][1])})`;
+const handTf = i => `translate(${u(HANDOFF[i][0])},${u(HANDOFF[i][1])}) rotate(${PL[i].r}deg)`;
+function fan(p, i) {
+  const n = p.c, step = n > 1 ? Math.min(11, 56 / (n - 1)) : 0;
+  return Array.from({length: n}, (_, j) => `<i class="${fresh[i] === j ? 'new' : ''}" style="--a:${((j - (n - 1) / 2) * step).toFixed(1)}deg"></i>`).join('');
+}
+function render() {
+  $('players').innerHTML = PL.map((p, i) => `<div class="pl ${p.cur ? 'cur' : ''} ${p.dead ? 'dead' : ''}" style="left:${(p.x / 13.44).toFixed(2)}%;top:${(p.y / 7.56).toFixed(2)}%"><div class="av" style="transform:${avTf(i)}"><img src="${CATS}/${p.cat}/avatar-${p.dead ? 'burnt' : 'idle'}.webp" alt=""></div><div class="hand" title="${p.c} kart" style="transform:${handTf(i)}">${fan(p, i)}</div></div>`).join('');
+  $('rows').innerHTML = PL.map((p, i) => `<div class="prow"><span class="nm">${p.n}</span><select onchange="PL[${i}].cat=this.value;render()">${['czarny', 'szary', 'niebieski', 'rudy', 'sfinks'].map(c => `<option ${c === p.cat ? 'selected' : ''}>${c}</option>`).join('')}</select><button onclick="add(${i},-1)">−</button><b>${p.c}</b><button onclick="add(${i},1)">+</button></div><div class="dim"><input type="checkbox" ${p.dead ? 'checked' : ''} onchange="PL[${i}].dead=this.checked;render()"> <label>spalony (wyszarzony)</label></div>`).join('');
+  fresh = {};
+}
+function add(i, d) { const p = PL[i], n = Math.max(0, Math.min(MAXC, p.c + d)); if (n === p.c) return; if (d > 0) fresh[i] = n - 1; p.c = n; render(); }
+function all(d) { PL.forEach((p, i) => { const n = Math.max(0, Math.min(MAXC, p.c + d)); if (d > 0 && n !== p.c) fresh[i] = n - 1; p.c = n; }); const f = fresh; render(); }
+function setAll(a) { PL.forEach((p, i) => { p.c = a[i]; }); render(); }
+function cfg() {
+  const sr = $('stage').getBoundingClientRect(), k = sr.width / 1344, hs = Array.from(document.querySelectorAll('#players .hand')), r1 = v => +v.toFixed(1);
+  return JSON.stringify({jednostki: 'px obrazu sceny 1344x756', avatary: PL.map((p, i) => ({gracz: p.n, x: r1(p.x + AVOFF[i][0]), y: r1(p.y + AVOFF[i][1]), przesuniecieX: r1(AVOFF[i][0]), przesuniecieY: r1(AVOFF[i][1])})),
+    karty: PL.map((p, i) => { const r = hs[i].getBoundingClientRect(); return {gracz: p.n, kart: p.c, srodekX: r1((r.left + r.width / 2 - sr.left) / k), srodekY: r1((r.top + r.height / 2 - sr.top) / k), przesuniecieX: r1(HANDOFF[i][0]), przesuniecieY: r1(HANDOFF[i][1])}; })}, null, 2);
+}
+function showCfg() { $('cfg').value = cfg(); $('cfg').select(); }
+function resetPos() { AVOFF = AV_DEF.map(a => a.slice()); HANDOFF = HAND_DEF.map(a => a.slice()); localStorage.removeItem('fx_bomb_av2'); localStorage.removeItem('fx_bomb_hand'); render(); showCfg(); }
+$('avedit').addEventListener('change', () => document.body.classList.toggle('avedit', $('avedit').checked));
+$('players').addEventListener('pointerdown', e => {
+  if (!document.body.classList.contains('avedit')) return; const el = e.target.closest('.av, .hand'); if (!el) return;
+  const kind = el.classList.contains('av') ? 'av' : 'hand', i = Array.from(document.querySelectorAll('#players .' + kind)).indexOf(el), arr = kind === 'av' ? AVOFF : HANDOFF;
+  drag = {i, el, kind, arr, x: e.clientX, y: e.clientY, ox: arr[i][0], oy: arr[i][1]}; el.setPointerCapture(e.pointerId); e.preventDefault();
+});
+addEventListener('pointermove', e => { if (!drag) return; const k = $('stage').getBoundingClientRect().width / 1344, d = drag;
+  d.arr[d.i] = [d.ox + (e.clientX - d.x) / k, d.oy + (e.clientY - d.y) / k]; d.el.style.transform = d.kind === 'av' ? avTf(d.i) : handTf(d.i); });
+addEventListener('pointerup', () => { if (!drag) return; drag = null; localStorage.setItem('fx_bomb_av2', JSON.stringify(AVOFF)); localStorage.setItem('fx_bomb_hand', JSON.stringify(HANDOFF)); showCfg(); });
+addEventListener('resize', layoutSlabs);
+render(); layoutSlabs();
+</script>
+</body>
+</html>

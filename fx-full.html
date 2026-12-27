@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>PEŁNY EKRAN - Undead Paws - caly stol: gracze, tabliczki, Lont i Wskrzeszenie</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 50% 30%,#2a2142 0%,#120f1c 75%);color:#eee9f7;font-family:Segoe UI,Arial,sans-serif;height:100vh;overflow:hidden}
+#app{position:absolute;inset:0 340px 0 0}
+body.nopanel #app{inset:0}
+body.nopanel #panel,body.nopanel #panelBtn.inpanel{display:none}
+#fsBtn,#panelBtn{position:fixed;top:10px;z-index:300;width:auto;margin:0;padding:6px 11px;font-size:18px;line-height:1;background:rgba(31,26,43,.72);border:1px solid #5b46a0;border-radius:8px;opacity:.55;transition:opacity .2s}
+#fsBtn:hover,#panelBtn:hover{opacity:1}
+#fsBtn{left:10px}
+body.full #fsBtn,body.full #panelBtn{display:none}
+body.full{cursor:default}
+#panelBtn{right:352px}
+body.nopanel #panelBtn{right:10px}
+#deckSlab{cursor:pointer}
+#deckSlab:hover .c{filter:brightness(1.18)}
+#stage{position:absolute;left:50%;top:50%;width:min(100%,calc(100vh * 16 / 9));aspect-ratio:16/9;transform:translate(-50%,-50%);background:url(/assets/scenes/scene3.jpg) center/100% 100%;container-type:inline-size}
+.slab{position:absolute;left:0;top:0;width:100px;height:140px;transform-origin:0 0}
+.slab .c{width:100%;height:100%;border-radius:6px;position:relative;box-shadow:0 3px 0 #2a2140,0 6px 0 #2a2140,0 9px 0 #3b3157,0 12px 14px #0008}
+.slab .c img{width:100%;height:100%;object-fit:cover;display:block;border-radius:6px}
+#players{position:absolute;inset:0;z-index:2;pointer-events:none}
+.pl{position:absolute;transform:translate(-50%,-3.2cqw);text-align:center;white-space:nowrap;transition:opacity .6s,filter .6s}
+.pl.dead{opacity:.4;filter:grayscale(.7) brightness(.75)}
+#dirWrap{position:absolute;right:1.4cqw;top:1.2cqw;width:8cqw;aspect-ratio:1;display:flex;align-items:center;justify-content:center;z-index:9;pointer-events:none;background:radial-gradient(circle,rgba(10,6,20,.55) 0%,rgba(10,6,20,.28) 55%,rgba(10,6,20,0) 72%);border-radius:50%}
+#dirPaw{width:84%;transition:transform .8s cubic-bezier(.3,1.45,.5,1);filter:drop-shadow(0 .25cqw .4cqw #000b)}
+.pl.cur .av{box-shadow:0 0 1.8cqw var(--pc),0 0 .5cqw var(--pc)}
+.av{width:6.4cqw;height:6.4cqw;border-radius:50%;overflow:hidden;border:.32cqw solid var(--pc,#7a6aa8);position:relative;margin:.3cqw auto .2cqw;box-shadow:0 0 .6cqw #000a}
+.av img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover}
+#zapDim{position:absolute;inset:0;background:rgba(2,0,10,.7);opacity:0;pointer-events:none;z-index:10;transition:opacity .25s}
+#stage.zap #zapDim{opacity:1}
+#stage.zap #players{z-index:11}
+#stage.zap .pl:not(.zap){filter:brightness(.3)}
+.hand{transition:opacity .18s}
+#stage.zap .hand{opacity:0}
+#stage.zap .pl.zap .av{box-shadow:0 0 1.8cqw #9ef6ff,0 0 .4cqw #9ef6ff}
+#zapFx{position:absolute;inset:0;width:100%;height:100%;z-index:13;pointer-events:none}
+.hand{position:relative;height:2.5cqw;width:12cqw;margin:.2cqw auto 0}
+.hand i.new{animation:popc .45s ease-out}
+@keyframes popc{from{opacity:0;transform:rotate(var(--a)) translateY(-3cqw) scale(.4)}to{opacity:1}}
+.hand i{display:block;position:absolute;left:50%;bottom:0;height:2.2cqw;aspect-ratio:5/7;margin-left:-.79cqw;transform-origin:50% 190%;transform:rotate(var(--a));border-radius:3px;border:1px solid #000a;background:url(/assets/cards/back-mini.jpg) center/100% 100% #3b3157;box-shadow:0 0 3px #000a}
+#flyAv{position:absolute;z-index:2;border-radius:50%;overflow:hidden;border:.32cqw solid var(--pc);box-shadow:0 0 1.8cqw var(--pc);display:none;transform-origin:50% 50%}
+#flyAv img{position:absolute;inset:0;width:100%;height:100%;display:block}
+#turnBanner{position:absolute;left:0;right:0;top:66%;text-align:center;font-size:3.4cqw;font-weight:800;letter-spacing:.08em;color:#fff;text-shadow:0 0 1.6cqw var(--tc,#fff),0 0 .6cqw var(--tc,#fff),0 .2cqw .5cqw #000;z-index:12;opacity:0;pointer-events:none}
+#spot{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;transition:opacity .5s}
+#signLayer{position:absolute;inset:0;z-index:5;pointer-events:none}
+#signLayer canvas{pointer-events:none}
+#phone{display:flex;gap:14px;align-items:flex-start;justify-content:center;margin:8px 0;padding:12px 8px;background:#120f19;border:2px solid #3a3150;border-radius:20px}
+#cut{position:relative;width:170px;height:250px;overflow:visible}
+.cb{position:absolute;background:linear-gradient(#5a4b86,#3d3358);border-radius:2px;border-top:1px solid #8a78c4;transition:transform .16s ease-out}
+#cutBomb{position:absolute;z-index:9;border-radius:3px;background:linear-gradient(#ffb14a,#ff5a1e);box-shadow:0 0 10px #ff8a2a;transition:top .16s ease-out,transform .5s ease-in-out;opacity:0}
+#cutBanner{position:absolute;left:0;right:0;top:3.2cqw;z-index:31;display:none;text-align:center;font-size:3cqw;font-weight:800;letter-spacing:.06em;color:#fff;text-shadow:0 0 1.2cqw #ff7a2a,0 .2cqw .4cqw #000;pointer-events:none}
+#nopeWrap{position:relative;width:110px;height:110px;margin:8px auto}
+#nopeWrap svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+#nopeBg{fill:none;stroke:#3a3150;stroke-width:5}
+#nopeRing{fill:none;stroke:#d31a1a;stroke-width:6;stroke-linecap:round;opacity:0}
+#nopeBtn{position:absolute;left:13px;top:13px;width:84px;height:84px;border-radius:50%;margin:0;padding:0;font-weight:800;font-size:18px;background:#3a3150;opacity:.45}
+#nopeBtn.hot{background:#d31a1a;opacity:1;box-shadow:0 0 18px 4px #ff3b2e;animation:hotp .5s infinite alternate}
+@keyframes hotp{to{box-shadow:0 0 30px 9px #ff3b2e}}
+#ps{position:relative;width:46px;height:240px;margin:0;background:#2f2745;border-radius:23px;opacity:.45;touch-action:none}
+#ps.on{opacity:1;box-shadow:0 0 0 2px #ffb14a}
+#psH{position:absolute;left:3px;top:0;width:40px;height:40px;border-radius:50%;background:#ffb14a;box-shadow:0 2px 6px #000a;cursor:grab}
+#ask{position:absolute;inset:0;z-index:30;display:none;align-items:center;justify-content:center;background:rgba(10,6,20,.55)}
+#ask .box{background:#241e33;border:2px solid #ffd166;border-radius:14px;padding:2cqw 3cqw;text-align:center;box-shadow:0 0 3cqw #000a}
+#ask h3{margin:0 0 1.4cqw;font-size:2.4cqw;color:#ffd166;letter-spacing:.06em;text-shadow:0 0 1cqw #ff9d4d}
+#ask .opts{display:flex;gap:1cqw;justify-content:center;flex-wrap:wrap}
+#ask button{font-size:1.7cqw;padding:.8cqw 1.8cqw;background:#2e8b57}
+#panel{position:absolute;right:0;top:0;bottom:0;width:340px;background:#1f1a2b;border-left:1px solid #3a3150;padding:12px;overflow:auto;z-index:100;font-size:13px}
+h1{font-size:16px;margin:0 0 8px}
+h2{font-size:13px;margin:16px 0 4px;color:#ffd166;border-top:1px solid #3a3150;padding-top:10px}
+label{display:block;font-size:12px;color:#b8a9e6;margin-top:8px}
+label span{float:right;color:#fff}
+input[type=range]{width:100%}
+select{width:100%;background:#2f2745;color:#fff;border:1px solid #5b46a0;border-radius:6px;padding:6px}
+button{background:#5b46a0;color:#fff;border:0;border-radius:8px;padding:10px 12px;font-size:14px;cursor:pointer;width:100%;margin-top:8px}
+button.go{background:#a8331f}
+button.save{background:#2e8b57}
+button.alt{background:#3a3150}
+button:hover{filter:brightness(1.2)}
+textarea{width:100%;height:150px;margin-top:6px;background:#120f19;color:#bdb5d1;border:1px solid #3a3150;border-radius:6px;font-size:11px}
+.dim{color:#9b93b3;font-size:12px}
+#state{margin-top:8px;font-size:12px;color:#ffd166;min-height:34px}
+
+#startScr{position:fixed;inset:0;z-index:2000;background:#000;display:flex;align-items:center;justify-content:center}
+#startScr button{width:auto;margin:0;padding:22px 64px;font-size:34px;font-weight:800;letter-spacing:.2em;color:#fff;background:transparent;border:3px solid #fff;border-radius:60px;cursor:pointer;transition:background .2s,color .2s,transform .2s}
+#startScr button:hover{background:#fff;color:#000;transform:scale(1.05);filter:none}
+.hand i.up{height:3.6cqw;margin-left:-1.29cqw;background:url(/assets/cards/zombie.jpg) center/100% 100% #3b3157;box-shadow:0 0 1.2cqw #b6ff3c,0 0 3px #000a;z-index:3}
+.hand i.up.turnout{animation:turnout .23s ease-in forwards}
+@keyframes turnout{to{transform:rotate(var(--a)) rotateY(90deg)}}
+</style>
+</head>
+<body class="nopanel full">
+<div id="startScr"><button id="playBtn">&#9654; PLAY</button></div>
+<button id="fsBtn" title="Pełny ekran (F)" onclick="toggleFs()">⛶</button>
+<button id="panelBtn" title="Schowaj lub pokaż panel (P)" onclick="togglePanel()">☰</button>
+<div id="app">
+  <div id="stage">
+    <div id="zapDim"></div>
+    <canvas id="zapFx"></canvas>
+    <div class="slab" id="deckSlab"><div class="c" id="deckCard"><img src="/assets/cards/back.jpg" alt=""></div></div>
+    <div class="slab" id="discSlab"><div class="c"><img src="/assets/cards/skip.jpg" alt=""></div></div>
+    <div id="players"></div>
+    <svg id="spot" viewBox="0 0 1344 756" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="spBeam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb0a0" stop-opacity=".88"/><stop offset=".7" stop-color="#ff9a8c" stop-opacity=".34"/><stop offset="1" stop-color="#ff9a8c" stop-opacity=".22"/></linearGradient>
+        <radialGradient id="spPool"><stop offset="0" stop-color="#ffb8a8" stop-opacity=".85"/><stop offset="1" stop-color="#ffb8a8" stop-opacity="0"/></radialGradient>
+        <filter id="spBlur" x="-30%" y="-10%" width="160%" height="120%"><feGaussianBlur stdDeviation="7"/></filter>
+      </defs>
+            <g style="mix-blend-mode:screen"><polygon id="spCone" fill="url(#spBeam)" filter="url(#spBlur)"/><ellipse id="spPoolEl" rx="135" ry="26" fill="url(#spPool)"/></g>
+    </svg>
+    <div id="flyAv"></div>
+    <div id="signLayer"></div>
+    <div id="turnBanner"></div>
+    <div id="cutBanner"></div>
+    <div id="dirWrap" title="Kierunek kolejki"><img id="dirPaw" src="/assets/ui/direction.png" alt=""></div>
+    <div id="ask"><div class="box"><h3 id="askTitle">Którego gracza ożywić?</h3><div class="opts" id="askOpts"></div></div></div>
+  </div>
+</div>
+<div id="panel">
+  <h1>Cały stół</h1>
+  <label>Kto dobiera Lont / gra Wskrzeszenie</label>
+  <select id="who"></select>
+  <button class="go" onclick="drawBomb()">1. Dobierz Lont</button>
+  <button class="save" onclick="playRes()">2. Zagraj Wskrzeszenie</button>
+  <button class="alt" onclick="doExplode()">3. Wybuch teraz</button>
+  <button class="go" onclick="playSkip()" style="background:#2c6db5">4. Aktualny gracz zagrywa Skip</button>
+  <button class="go" onclick="drawCard()" style="background:#7a4fb5">5. Dobierz kartę (aktywny gracz)</button>
+  <label>Kogo porazić</label>
+  <select id="zapWho"></select>
+  <button class="go" onclick="zapBolt()" style="background:#147a9a">Jebnij piorunem</button>
+  <label>Co wylosuje dobieranie?</label>
+  <select id="drawMode"><option value="normal">Zwykła karta</option><option value="bomb">Bombę (Lont)</option><option value="random">Losowo (20% bomba)</option></select>
+  <button class="alt" onclick="announceTurn(turn)">Pokaż zapowiedź tury (test)</button>
+  <button class="alt" onclick="introReveal()">Odtwórz intro (test)</button>
+  <button class="alt" onclick="resetTable()">Resetuj stół (wszyscy żywi)</button>
+  <div class="dim" id="turnLab" style="margin-top:8px"></div>
+  <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="spotOn" checked><label style="margin:0;color:#eee9f7">Reflektor tury (światło z góry)</label></div>
+  <label>Co po starcie Lontu?</label>
+  <select id="auto"><option value="none">Nic, sam się wypali i wybuchnie</option><option value="defuse">Zagraj Wskrzeszenie po 4 sekundach</option><option value="defuseLate">Zagraj Wskrzeszenie w ostatniej sekundzie</option></select>
+  <div id="state"></div>
+
+  <h2>Telefon Mordeczki: NOPE</h2>
+  <div class="dim">Mordeczka zawsze ma NOPE w ręce. Gdy ktoś zagra Skip, przycisk świeci na czerwono, a czerwone koło kurczy się do zera w 3 sekundy.</div>
+  <div id="nopeWrap"><svg viewBox="0 0 100 100"><circle id="nopeBg" cx="50" cy="50" r="46"/><circle id="nopeRing" cx="50" cy="50" r="46"/></svg><button id="nopeBtn" disabled>NOPE</button></div>
+  <button class="alt" onclick="reverseDir()">Zmień kierunek kolejki</button>
+
+  <h2>Ekran gracza (w grze: telefon)</h2>
+  <div class="dim">Po zgaszeniu Lontu gracz, który zagrał Wskrzeszenie, wtasowuje bombę do talii: suwak podnosi i opuszcza karty, pokazując miejsce wsunięcia. Na ekranie TV nie widać szczeliny ani suwaka: tylko napis, a po zatwierdzeniu karta bomby wpada do talii.</div>
+  <label>Liczba kart w talii (podgląd) <span id="v_deckN"></span></label><input type="range" id="deckN" min="8" max="40" step="1">
+  <div id="phone"><div id="cut"></div><div id="ps"><div id="psH"></div></div></div>
+  <div class="dim" id="psLab" style="text-align:center">Suwak odblokuje się, gdy gracz ma wtasować bombę.</div>
+  <button class="save" id="psOk" disabled>Wtasuj bombę</button>
+
+  <h2>Ustawienia Lontu</h2>
+  <label>Długość lontu (ms) <span id="v_fuseMs"></span></label><input type="range" id="fuseMs" min="2000" max="15000" step="250">
+  <label>Wstęp: karta z talii do bomby, kot z awatara (ms) <span id="v_introMs"></span></label><input type="range" id="introMs" min="800" max="3000" step="100">
+  <label>Czas sceny po wybuchu (ms) <span id="v_catBoomMs"></span></label><input type="range" id="catBoomMs" min="3500" max="9000" step="100">
+  <label>Czas znikania bomby po zgaszeniu (ms) <span id="v_defuseMs"></span></label><input type="range" id="defuseMs" min="250" max="1200" step="50">
+  <label>Siła drżenia obrazu (px) <span id="v_shake"></span></label><input type="range" id="shake" min="0" max="40" step="1">
+  <label>Przezroczystość tła sceny (%) <span id="v_stageOp"></span></label><input type="range" id="stageOp" min="30" max="100" step="1">
+  <button class="alt" onclick="resetDefaults()">Przywróć domyślne</button>
+  <button class="alt" onclick="exportSettings()">Pokaż ustawienia do skopiowania</button>
+  <textarea id="out" readonly placeholder="Tu pojawią się ustawienia Lontu. Skopiuj i wklej w czacie."></textarea>
+</div>
+<script src="/vendor/three.min.js"></script>
+<script src="/fx.js"></script>
+<script src="/fx-bomb.js"></script>
+<script src="/fx-summon.js"></script>
+<script src="/fx-sign.js"></script>
+<script src="/fx-nope.js"></script>
+<script src="/fx-deal.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const CATS = '/assets/fx/cats', SW = 1344, SH = 756, KEY = 'fx_setup1';
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+// ---------- scena: talia i odrzucone na grobach ----------
+const SLABS = {deckSlab: [[423, 249], [600, 249], [600, 496], [423, 496]], discSlab: [[746.4, 249], [923.6, 249], [923.6, 496], [746.4, 496]]};
+function homography(src, dst) {
+  const A = [], B = [];
+  for (let i = 0; i < 4; i++) { const [x, y] = src[i], [u, v] = dst[i]; A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); B.push(u); A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); B.push(v); }
+  for (let c = 0; c < 8; c++) { let p = c; for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    [A[c], A[p]] = [A[p], A[c]]; [B[c], B[p]] = [B[p], B[c]];
+    for (let r = 0; r < 8; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let k = c; k < 8; k++) A[r][k] -= f * A[c][k]; B[r] -= f * B[c]; } }
+  return B.map((b, i) => b / A[i][i]);
+}
+function layoutSlabs() {
+  const k = $('stage').getBoundingClientRect().width / SW;
+  Object.keys(SLABS).forEach(id => { const el = $(id), W = el.offsetWidth, H = el.offsetHeight;
+    const m = homography([[0, 0], [W, 0], [W, H], [0, H]], SLABS[id].map(p => [p[0] * k, p[1] * k]));
+    el.style.transform = `matrix3d(${m[0]},${m[3]},0,${m[6]},${m[1]},${m[4]},0,${m[7]},0,0,1,0,${m[2]},${m[5]},0,1)`; });
+}
+
+// ---------- gracze (finalna konfiguracja Michala) ----------
+const SEATS = [
+  {n: 'Damian', cat: 'niebieski', c: 6, x: 338, y: 128, r: -4.8, av: [-0.9, -6.1], hd: [-2.7, -44.6], sign: {x: 345.9, y: 209.99, yaw: 11, scale: 0.96}},
+  {n: 'Aga', cat: 'sfinks', c: 4, x: 558, y: 124, r: -1.5, av: [-2.7, -16], hd: [-6.4, -54.6], sign: {x: 562.55, y: 195.83, yaw: 0, scale: 1}},
+  {n: 'Agusia', cat: 'szary', c: 7, x: 785, y: 123, r: 1, av: [-0.9, -14.2], hd: [-3.6, -55.5], sign: {x: 785.91, y: 196.73, yaw: -2, scale: 1}},
+  {n: 'Mordeczka', cat: 'czarny', c: 5, x: 1006, y: 132, r: 5.5, av: [-0.9, -13.3], hd: [-5.5, -54.6], sign: {x: 995.08, y: 212.21, yaw: -11, scale: 1.01}}];
+SEATS.forEach((s, k) => { s.col = ['#3bd16f', '#3b8bff', '#ffd23b', '#3bd16f'][k]; s.spot = [{x: 338, by: 210}, {x: 558, by: 198}, {x: 785, by: 198}, {x: 1006, by: 212}][k]; });
+const P = (() => {
+  if (new URLSearchParams(location.search).get('lobby')) {
+    try {
+      const x = new XMLHttpRequest(); x.open('GET', '/api/lobby', false); x.send();                       // synchronicznie: P musi byc gotowe przed budowa sceny
+      const L = Object.values(JSON.parse(x.responseText)).filter(Boolean).slice(0, 4);
+      const layouts = {1: [1], 2: [0, 3], 3: [0, 1, 3], 4: [0, 1, 2, 3]};                                // rozmieszczenie przy stole
+      if (L.length) return L.map((d, k) => Object.assign({}, SEATS[layouts[L.length][k]], {n: String(d.name).replace(/[<>&"'`]/g, '').slice(0, 20) || ('Gracz ' + (k + 1)), cat: d.cat || SEATS[layouts[L.length][k]].cat}));
+    } catch (e) {}
+  }
+  return SEATS;
+})();
+P.forEach(p => { p.dead = false; p.zapped = false; });
+const MAXC = 20, u = v => (v / 13.44).toFixed(3) + 'cqw';
+const fanHtml = (c, popLast) => Array.from({length: c}, (_, j) => `<i${popLast && j === c - 1 ? ' class="new"' : ''} style="--a:${((j - (c - 1) / 2) * (c > 1 ? Math.min(11, 56 / (c - 1)) : 0)).toFixed(1)}deg"></i>`).join('');
+const dealUp = [], dealTurn = [];
+function renderHand(i, popLast) { const h = $('pl' + i).querySelector('.hand'); h.innerHTML = fanHtml(P[i].c, popLast); h.title = P[i].c + ' kart';
+  if (dealUp[i] && P[i].c >= 1) h.firstElementChild.className = 'up' + (dealTurn[i] ? ' turnout' : ''); }
+$('players').innerHTML = P.map((p, i) => `<div class="pl" id="pl${i}" style="--pc:${p.col};left:${(p.x / 13.44).toFixed(2)}%;top:${(p.y / 7.56).toFixed(2)}%"><div class="av" id="av${i}" style="transform:translate(${u(p.av[0])},${u(p.av[1])})"><img id="avimg${i}" src="${CATS}/${p.cat}/avatar-idle.webp" alt=""></div><div class="hand" style="transform:translate(${u(p.hd[0])},${u(p.hd[1])}) rotate(${p.r}deg)">${fanHtml(p.c)}</div></div>`).join('');
+$('zapWho').innerHTML = P.map((p, i) => `<option value="${i}" ${i === P.length - 1 ? 'selected' : ''}>${p.n}</option>`).join('');
+$('who').innerHTML = P.map((p, i) => `<option value="${i}" ${i === P.length - 1 ? 'selected' : ''}>${p.n}</option>`).join('');
+
+// ---------- tabliczki (3D) ----------
+const world = new FX.SignWorld($('signLayer'), {mode: 'scene'});
+const SIGNS = P.map(p => world.addSign({name: p.n, x: p.sign.x, y: p.sign.y, yaw: p.sign.yaw, pitch: 0, scale: p.sign.scale}));
+const signFall = i => world.fall(SIGNS[i]), signRise = i => world.rise(SIGNS[i]);
+
+// ---------- awatary: stany ----------
+const avImg = i => $('avimg' + i);
+function setAlive(i) { P[i].dead = false; $('pl' + i).classList.remove('dead'); avImg(i).style.visibility = 'visible'; if (P[i].zapped) startZappedBlink(i); else { stopZappedBlink(i); avImg(i).src = `${CATS}/${P[i].cat}/avatar-idle.webp`; } }
+function setDead(i) { P[i].dead = true; $('pl' + i).classList.add('dead'); avImg(i).src = `${CATS}/${P[i].cat}/avatar-burnt.webp`; avImg(i).style.visibility = 'visible'; }
+function say(t) { $('state').textContent = t; }
+const ZAP_MS = 3000;
+let zapToken = 0, zapRaf = 0;
+const blinkT = {};
+const zapStrikes = [];
+function fitZapCanvas() {
+  const st = $('stage'), c = $('zapFx'), dpr = Math.min(2, devicePixelRatio || 1), w = st.clientWidth, h = st.clientHeight;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  return {c, dpr, w, h};
+}
+function avCenter(i) {
+  const st = $('stage').getBoundingClientRect(), r = $('av' + i).getBoundingClientRect();
+  return {x: r.left + r.width / 2 - st.left, y: r.top + r.height / 2 - st.top, rad: r.width / 2};
+}
+function jag(x0, y0, x1, y1, parts, spread) {
+  const pts = [[x0, y0]], dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+  for (let n = 1; n < parts; n++) { const t = n / parts, j = (Math.random() - 0.5) * spread; pts.push([x0 + dx * t + nx * j, y0 + dy * t + ny * j]); }
+  pts.push([x1, y1]); return pts;
+}
+function spawnStrike(i, sky) {
+  const c = avCenter(i), u = $('stage').clientWidth / 1344, sparks = [];
+  let bolt = null, hit = [c.x, c.y];
+  if (sky) {
+    // prosto z gory w glowe kota: dwa zalamania (trzy skosy)
+    const x1 = c.x + (Math.random() - 0.5) * c.rad * 0.2, y1 = c.y - c.rad * 0.62;
+    const top = -20, H = y1 - top, sgn = Math.random() < 0.5 ? -1 : 1, amp = c.rad * (0.85 + Math.random() * 0.35);
+    bolt = {pts: [[x1 + sgn * amp * 0.55, top], [x1 - sgn * amp * 0.85, top + H * 0.36], [x1 + sgn * amp * 0.85, top + H * 0.62], [x1, y1]]};
+    hit = [x1, y1];
+    } else {
+    // iskry po porazeniu: z bokow kota na zewnatrz
+    const n = 2 + Math.floor(Math.random() * 2);
+    for (let k = 0; k < n; k++) {
+      const side = k % 2 ? 1 : -1, sy = c.y + (Math.random() - 0.35) * c.rad * 0.9, sx = c.x + side * c.rad * 0.95;
+      const ang = (side < 0 ? Math.PI : 0) + (Math.random() - 0.5) * 1.0, reach = c.rad * (0.9 + Math.random() * 0.9);
+      sparks.push(jag(sx, sy, sx + Math.cos(ang) * reach, sy + Math.sin(ang) * reach, 4, 12 * u));
+    }
+  }
+  const parts = [];
+  if (sky) for (let q = 0; q < 8; q++) {
+    const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.5, sp = c.rad * (0.0035 + Math.random() * 0.004);
+    parts.push({vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, len: c.rad * (0.12 + Math.random() * 0.18), d: Math.random() * 40});
+  }
+  zapStrikes.push({born: performance.now(), life: sky ? 520 : 200, bolt, hit, sparks, parts, sky, u, rot: Math.random() * 0.4});
+  if (!zapRaf) zapRaf = requestAnimationFrame(drawZap);
+}
+function strokePath(ctx, pts, w, color, blur) {
+  ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.shadowColor = '#c8f6ff'; ctx.shadowBlur = blur;
+  ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let n = 1; n < pts.length; n++) ctx.lineTo(pts[n][0], pts[n][1]); ctx.stroke();
+}
+function polyPath(ctx, pts) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let n = 1; n < pts.length; n++) ctx.lineTo(pts[n][0], pts[n][1]); ctx.closePath(); }
+function starPath(ctx, x, y, r0, r1, n, rot) {
+  ctx.beginPath();
+  for (let k = 0; k < n * 2; k++) { const r = k % 2 ? r0 : r1, a = rot + k * Math.PI / n; ctx[k ? 'lineTo' : 'moveTo'](x + Math.cos(a) * r, y + Math.sin(a) * r); }
+  ctx.closePath();
+}
+function drawZap(now) {
+  const {c, dpr, w, h} = fitZapCanvas(), ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+  for (let s = zapStrikes.length - 1; s >= 0; s--) {
+    const z = zapStrikes[s], age = now - z.born, k = 1 - age / z.life, u = z.u;
+    if (k <= 0) { zapStrikes.splice(s, 1); continue; }
+    ctx.save();
+    if (z.sky) {
+      const kb = Math.max(0, 1 - age / 300), reveal = Math.min(1, age / 45), flick = age > 80 && age < 115 ? 0.5 : 1;
+      const [hx, hy] = z.hit, Rg = 120 * u;
+      ctx.globalAlpha = Math.min(1, kb * 1.6);
+      ctx.fillStyle = `rgba(200,238,255,${0.28 * kb * kb})`; ctx.fillRect(0, 0, w, h);                  // blysk ekranu
+      const g = ctx.createRadialGradient(hx, hy, 0, hx, hy, Rg);
+      g.addColorStop(0, 'rgba(225,248,255,.85)'); g.addColorStop(1, 'rgba(90,190,255,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(hx, hy, Rg, 0, 7); ctx.fill();
+      ctx.save(); ctx.beginPath(); ctx.rect(0, -40, w, (hy + 40) * reveal + 4); ctx.clip();           // piorun spada z gory
+      ctx.globalAlpha = Math.min(1, kb * 1.6) * flick;
+      const P = z.bolt.pts;
+      ctx.lineJoin = 'miter'; ctx.miterLimit = 8; ctx.lineCap = 'round';
+      const pen = (wd, col, blur) => { ctx.strokeStyle = col; ctx.lineWidth = wd; ctx.shadowColor = '#4fb8ff'; ctx.shadowBlur = blur; ctx.beginPath(); ctx.moveTo(P[0][0], P[0][1]); for (let n = 1; n < P.length; n++) ctx.lineTo(P[n][0], P[n][1]); ctx.stroke(); };
+      pen(20.8 * u, '#5cc4ff', 22 * u);
+      pen(8.8 * u, '#f2fcff', 0);
+      ctx.restore();
+      ctx.shadowColor = '#4fb8ff'; ctx.lineCap = 'round';
+      z.parts.forEach(q => {
+        const tt = age - q.d; if (tt < 0 || tt > 420) return;
+        const x = hx + q.vx * tt, y = hy + q.vy * tt + 0.00000012 * tt * tt * w, fk = 1 - tt / 420, L = q.len * fk;
+        const sp = Math.hypot(q.vx, q.vy) || 1;
+        ctx.globalAlpha = Math.min(1, fk * 1.8); ctx.shadowBlur = 8 * u;
+        ctx.strokeStyle = '#f2fcff'; ctx.lineWidth = 3 * u * (0.5 + fk * 0.5);
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - q.vx / sp * L, y - q.vy / sp * L); ctx.stroke();
+      });
+    } else {
+      ctx.globalAlpha = Math.min(1, k * 1.6);
+      z.sparks.forEach(q => { strokePath(ctx, q, 4 * u, 'rgba(140,220,255,.55)', 10 * u); strokePath(ctx, q, 1.8 * u, '#f7feff', 0); });
+    }
+    ctx.restore();
+  }
+  zapRaf = zapStrikes.length ? requestAnimationFrame(drawZap) : 0;
+}
+function stopZappedBlink(i) {
+  const ids = i == null ? Object.keys(blinkT) : [i];
+  ids.forEach(k => { if (blinkT[k]) clearTimeout(blinkT[k]); delete blinkT[k]; });
+}
+function stopZapFx() {
+  zapStrikes.length = 0; stopZappedBlink(); if (zapRaf) cancelAnimationFrame(zapRaf); zapRaf = 0;
+  const c = $('zapFx'); if (c.width) c.getContext('2d').clearRect(0, 0, c.width, c.height);
+}
+function startZappedBlink(i) {
+  stopZappedBlink(i);
+  const open = `${CATS}/${P[i].cat}/zapped-open.png`, closed = `${CATS}/${P[i].cat}/zapped-closed.png`;
+  const alive = () => P[i].zapped && i in blinkT;
+  const loop = () => {
+    if (!alive()) return;
+    avImg(i).src = open;
+    blinkT[i] = setTimeout(() => {
+      if (!alive()) return;
+      avImg(i).src = closed; if (Math.random() < 0.5) spawnStrike(i, false);
+      blinkT[i] = setTimeout(loop, 160);
+    }, 7800 + Math.random() * 6600);
+  };
+  avImg(i).src = open;
+  blinkT[i] = setTimeout(loop, 4000);
+}
+function zapBolt() {
+  if (busy) { say('Poczekaj, aż skończy się to, co jest na stole.'); return; }
+  const i = +$('zapWho').value, token = ++zapToken;
+  busy = true; stopZappedBlink(i);
+  $('stage').classList.add('zap'); $('pl' + i).classList.add('zap');
+  avImg(i).src = `${CATS}/${P[i].cat}/zap.webp?r=${Date.now()}`;
+  say('Piorun trafia: ' + P[i].n + '.');
+  spawnStrike(i, true);
+  for (let ms = 150; ms < ZAP_MS - 250; ms += 210 + Math.random() * 110) setTimeout(() => { if (token === zapToken) spawnStrike(i, true); }, ms);
+  setTimeout(() => {
+    if (token !== zapToken) return;
+    P[i].zapped = true;
+    $('stage').classList.remove('zap'); $('pl' + i).classList.remove('zap');
+    busy = false; setAlive(i);
+    say(P[i].n + ' został(a) porażony(a).');
+  }, ZAP_MS);
+}
+
+// ---------- ustawienia Lontu ----------
+const KEYS = ['fuseMs', 'introMs', 'catBoomMs', 'defuseMs', 'shake', 'stageOp', 'deckN', 'auto'];
+const DEFAULTS = {fuseMs: 8000, introMs: 1300, catBoomMs: 5700, defuseMs: 350, shake: 19, stageOp: 70, deckN: 24, auto: 'none'};
+function load() { let s = {}; try { s = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {} return Object.assign({}, DEFAULTS, s); }
+function read() { const o = {}; KEYS.forEach(k => { const e = $(k); o[k] = e.tagName === 'SELECT' ? e.value : parseFloat(e.value); }); return o; }
+function show() { KEYS.forEach(k => { const v = $('v_' + k); if (v) v.textContent = parseFloat($(k).value); }); }
+function apply(o) { KEYS.forEach(k => { $(k).value = o[k]; }); show(); }
+function resetDefaults() { apply(DEFAULTS); localStorage.setItem(KEY, JSON.stringify(DEFAULTS)); }
+function exportSettings() { const o = read(); delete o.auto; $('out').value = JSON.stringify({lont: o}, null, 2); $('out').select(); }
+KEYS.forEach(k => $(k).addEventListener('input', () => { show(); localStorage.setItem(KEY, JSON.stringify(read())); }));
+
+// ---------- Lont ----------
+let ctl = null, autoTimer = null, busy = false, bombIdx = -1, summonP = Promise.resolve();
+const bombLive = () => ctl && ctl.state !== 'done';
+function summonNow(name) { summonP = FX.summon(Object.assign({}, FX.SUMMON_DEFAULTS, {by: name, name: 'Wskrzeszenie', shakeTarget: $('app'), flyTo: $('discSlab')})); return summonP; }
+function drawBomb() {
+  if (bombLive() || busy) return; let i = +$('who').value;
+  if (P[i].dead) { const nxt = [1, 2, 3].map(k => (i + k) % P.length).find(j => !P[j].dead); if (nxt == null) { say('Nikt nie żyje.'); return; } i = nxt; $('who').value = i; }   // martwy nie dobiera: bierze nastepny zywy
+  const o = read(); bombIdx = i; clearTimeout(autoTimer); say(P[i].n + ' dobiera Lont…');
+  ctl = FX.bomb.start({cat: P[i].cat, by: P[i].n, introMs: o.introMs, fuseMs: o.fuseMs, defuseMs: o.defuseMs, catBoomMs: o.catBoomMs, shake: o.shake, stageOpacity: o.stageOp / 100,
+    deckEl: $('deckCard'), shakeTarget: $('app'), avatarEl: $('av' + i),
+    onTake: () => { avImg(i).style.visibility = 'hidden'; },
+    onBurnt: () => setDead(i),
+    onBack: () => { avImg(i).style.visibility = 'visible'; },
+    });
+  const mine = ctl;
+  mine.done.then(() => {
+    if (mine.outcome === 'exploded') { signFall(i); say(P[i].n + ' wyleciał w powietrze, tabliczka pada.'); }
+    else if (mine.outcome === 'defused') { avImg(i).style.visibility = 'visible'; say(P[i].n + ' ocalony.'); }
+    bombIdx = -1;
+  });
+  if (o.auto === 'defuse') autoTimer = setTimeout(playRes, 4000);
+  if (o.auto === 'defuseLate') autoTimer = setTimeout(playRes, o.introMs + o.fuseMs - 1000);
+}
+function doExplode() { if (bombLive()) ctl.explode(); }
+
+// ---------- Wskrzeszenie: zgaszenie Lontu i/lub ozywienie martwego ----------
+async function playRes() {
+  if (busy) return; busy = true; clearTimeout(autoTimer);
+  try {
+    const bombOn = bombLive() && ['intro', 'burning'].includes(ctl.state), player = bombOn ? P[bombIdx] : P[+$('who').value];
+    if (!bombOn && player.dead) { say('Martwy gracz nie zagra karty.'); return; }
+    const dead = P.map((p, i) => i).filter(i => P[i].dead), c = bombOn ? ctl : null;
+    if (c) c.hold();                                         // lont przestaje sie palic, dym z koncowki
+    if (dead.length) { await summonNow(player.n); setDiscard(ZOMBIE); }   // ktos jest martwy: animacja przywolania, karta leci na discard (w locie zmienia sie na oryginalna grafike)
+    else await showPlayedCard();                             // nikt nie wychodzi z grobu: tylko oryginalna grafika karty, tez laduje na discard
+    if (c) { c.defuse(); await c.done; }                     // kot do spokojnej animacji, bomba znika, kot wraca do awatara (zywy)
+    let msg = player.n + ' zagrał Wskrzeszenie.';
+    if (dead.length) { const pick = await askWho(dead, player.n); await reviveFx(pick); msg += ' ' + P[pick].n + ' wraca do gry.'; }
+    else msg += ' Nikt nie jest martwy, więc nie ma kogo ożywić.';
+    if (c) { const k = await placeBomb(player); msg += ` Bomba wtasowana: ${k} kart od góry.`; }
+    say(msg);
+  } finally { busy = false; }
+}
+// oryginalna grafika karty (bez animacji przywolania): pojawia sie, chwile wisi i leci na stos odrzuconych
+function showPlayedCard() {
+  return new Promise(res => {
+    const w = Math.min(innerWidth * 0.11, 220), h = w * 1.4, el = document.createElement('div');
+    el.style.cssText = `position:fixed;left:50%;top:24%;width:${w}px;height:${h}px;margin:${-h / 2}px 0 0 ${-w / 2}px;z-index:70;border-radius:12px;overflow:hidden;background:#3b3157;box-shadow:0 0 36px 8px rgba(182,255,60,.5),0 12px 36px #000a;opacity:0;pointer-events:none`;
+    el.innerHTML = `<img src="${FX.SUMMON_DEFAULTS.img}" alt="" style="width:100%;height:100%;object-fit:cover;display:block">`; document.body.appendChild(el);
+    const r = $('discSlab').getBoundingClientRect(), dx = r.left + r.width / 2 - innerWidth / 2, dy = r.top + r.height / 2 - innerHeight * 0.24, sc = r.width / w * 0.9;
+    const an = el.animate([{opacity: 0, transform: 'translateY(40px) scale(.6)'}, {opacity: 1, transform: 'none', offset: 0.22}, {opacity: 1, transform: 'none', offset: 0.7},
+      {opacity: 0, transform: `translate(${dx}px,${dy}px) scale(${sc})`}], {duration: 1800, easing: 'ease-out', fill: 'forwards'});
+    an.onfinish = () => { setDiscard(ZOMBIE); el.remove(); res(); };
+  });
+}
+const ZOMBIE = FX.SUMMON_DEFAULTS.img, SKIP = '/assets/cards/skip.jpg';
+const setDiscard = src => { const c = $('discSlab').querySelector('.c'); c.querySelector('img').src = src; FX.nope.clear(c); };
+
+// ---------- wtasowanie bomby do talii: widok talii i suwak ma tylko gracz (w grze: telefon), TV pokazuje napis i wpadajaca karte ----------
+const CUT = {x: 46, w: 112, y: 14, h: 214, gap: 18, out: 42};
+let place = null;
+function buildCut(N) {
+  const t = CUT.h / N, bh = Math.max(t * 1.5, 9); let html = '';
+  for (let i = 0; i < N; i++) html += `<i class="cb" style="left:${CUT.x}px;top:${CUT.y + i * t}px;width:${CUT.w}px;height:${t * 0.84}px"></i>`;
+  html += `<b id="cutBomb" style="left:${CUT.x - CUT.out}px;width:${CUT.w + CUT.out}px;height:${bh}px"></b>`;
+  $('cut').innerHTML = html; return bh;
+}
+function setK(k, gap) {
+  const g = gap == null ? CUT.gap : gap, N = place.N, t = CUT.h / N; place.k = k;
+  $('cut').querySelectorAll('.cb').forEach((b, i) => { b.style.transform = `translateY(${i < k ? -g / 2 : g / 2}px)`; });   // karty nad miejscem wsuniecia unosza sie, pod nim opadaja
+  $('cutBomb').style.top = (CUT.y + k * t - place.bh / 2) + 'px';
+  $('psH').style.top = (k / N * (240 - 40)) + 'px'; $('psLab').textContent = `Bomba trafi na pozycję ${k} od góry (z ${N} kart)`;
+}
+function sliderTo(e) { if (!place || !place.live) return; const r = $('ps').getBoundingClientRect(), y = Math.max(0, Math.min(240 - 40, e.clientY - r.top - 20)); const k = Math.round(y / (240 - 40) * place.N); if (k !== place.k) setK(k); }
+$('ps').addEventListener('pointerdown', e => { if (!place || !place.live) return; place.drag = true; $('ps').setPointerCapture(e.pointerId); sliderTo(e); });
+$('ps').addEventListener('pointermove', e => { if (place && place.drag) sliderTo(e); });
+$('ps').addEventListener('pointerup', () => { if (place) place.drag = false; });
+$('ps').addEventListener('wheel', e => { if (!place || !place.live) return; e.preventDefault(); setK(Math.max(0, Math.min(place.N, place.k + (e.deltaY > 0 ? 1 : -1)))); }, {passive: false});
+// TV: talia dzieli sie na pol (gorna polowa unosi sie), bomba wskakuje do srodka, talia sie zamyka
+function dropBombOnTv() {
+  return new Promise(res => {
+    const c = $('deckCard'), thick = '0 3px 0 #2a2140,0 6px 0 #2a2140,0 9px 0 #3b3157';
+    const layer = (img, z) => { const d = document.createElement('div'); d.style.cssText = `position:absolute;inset:0;border-radius:6px;overflow:hidden;z-index:${z};background:#3b3157`; d.innerHTML = `<img src="${img}" alt="" style="width:100%;height:100%;object-fit:cover;display:block">`; c.appendChild(d); return d; };
+    const bomb = layer(FX.BOMB_DEFAULTS.cardImg, 4), lift = layer(FX.BOMB_DEFAULTS.backImg, 5);
+    bomb.style.opacity = 0; lift.style.boxShadow = thick;
+    lift.animate([{transform: 'none', boxShadow: thick},
+                  {transform: 'translate(-5%,-22%) scale(1.04) rotate(-2.5deg)', boxShadow: '0 8px 0 #2a2140,0 14px 24px #000b', offset: 0.22},
+                  {transform: 'translate(-5%,-22%) scale(1.04) rotate(-2.5deg)', boxShadow: '0 8px 0 #2a2140,0 14px 24px #000b', offset: 0.72},
+                  {transform: 'translate(0,3%) scale(1)', boxShadow: thick, offset: 0.9}, {transform: 'none', boxShadow: thick}], {duration: 1667, easing: 'ease-in-out', fill: 'forwards'});
+    bomb.animate([{opacity: 0, transform: 'translate(230%,-4%) rotate(16deg)'}, {opacity: 1, transform: 'translate(150%,-52%) rotate(10deg)', offset: 0.28},
+                  {opacity: 1, transform: 'translate(55%,-20%) rotate(4deg)', offset: 0.7}, {opacity: 1, transform: 'translate(0,-10%) rotate(0deg)'}], {duration: 833, delay: 300, easing: 'cubic-bezier(.3,.8,.4,1)', fill: 'forwards'});
+    setTimeout(() => {
+      bomb.remove(); lift.remove();
+      c.animate([{transform: 'translateY(0)', filter: 'brightness(1)'}, {transform: 'translateY(-6px)', filter: 'brightness(1.3)', offset: 0.3}, {transform: 'translateY(2px)', offset: 0.65}, {transform: 'none', filter: 'brightness(1)'}], {duration: 460, easing: 'ease-out'});
+      setTimeout(res, 420);
+    }, 1667);
+  });
+}
+function placeBomb(player) {
+  return new Promise(res => {
+    const N = Math.round(+$('deckN').value), banner = $('cutBanner'); place = {N, k: Math.round(N / 2), live: false, drag: false};
+    banner.textContent = `${player.n.toLocaleUpperCase('pl')} UMIESZCZA BOMBĘ W TALII`; banner.style.display = 'block';   // TV: tylko napis
+    banner.animate([{opacity: 0, transform: 'translateY(-20px)'}, {opacity: 1, transform: 'none'}], {duration: 450, easing: 'ease-out', fill: 'forwards'});
+    place.bh = buildCut(N); setK(place.k);                                  // telefon: widok talii i suwak
+    const bar = $('cutBomb'); bar.style.transform = 'translateX(0)'; bar.style.opacity = 1; place.live = true; $('ps').classList.add('on'); $('psOk').disabled = false;
+    $('psOk').onclick = async () => {
+      place.live = false; $('ps').classList.remove('on'); $('psOk').disabled = true; const k = place.k;
+      bar.style.transform = `translateX(${CUT.out}px)`;                     // telefon: bomba wsuwa sie, szczelina sie zamyka
+      setTimeout(() => setK(k, 0), 420);
+      await dropBombOnTv();                                                 // TV: karta bomby wpada do srodka talii
+      banner.animate([{opacity: 1}, {opacity: 0}], {duration: 400, fill: 'forwards'});
+      setTimeout(() => { banner.style.display = 'none'; banner.getAnimations().forEach(a => a.cancel()); $('cut').innerHTML = ''; $('psH').style.top = '0px'; $('psLab').textContent = 'Bomba wtasowana.'; place = null; res(k); }, 420);
+    };
+  });
+}
+// ---------- tura i Skip z oknem NOPE ----------
+const NOPE_IDX = P.length - 1, sleep = ms => new Promise(r => setTimeout(r, ms));
+let turn = 0, dir = 1, dirDeg = 0;                // dir 1 = w prawo (Damian, Aga, Agusia, Mordeczka), -1 = w lewo
+// reflektor w kolorze ramki awatara gracza (od lewej: zielony, niebieski, zolty, zielony); reszta sceny zachowuje swoje kolory
+const PCOL = P.map(p => p.col), hexRgb = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16));
+const SPOT = P.map(p => p.spot);
+let spotPos = null, spotRaf = 0;
+function setSpot(p) {
+  $('spCone').setAttribute('points', `${p.x - 22},-4 ${p.x + 22},-4 ${p.x + p.w},${p.by} ${p.x - p.w},${p.by}`);
+  $('spPoolEl').setAttribute('cx', p.x); $('spPoolEl').setAttribute('cy', p.by - 2); $('spPoolEl').setAttribute('rx', p.w * 1.15);
+  const c = `rgb(${p.col.map(Math.round).join(',')})`; document.querySelectorAll('#spBeam stop,#spPool stop').forEach(s => s.setAttribute('stop-color', c));
+}
+const spotTarget = i => ({x: SPOT[i].x, by: SPOT[i].by, w: 118, col: hexRgb(PCOL[i])});
+function spotTo(i, instant) {
+  return new Promise(res => {
+    const T = spotTarget(i), sp = $('spot');
+    if (!spotPos || instant) { spotPos = T; setSpot(T); sp.style.opacity = 1; return res(); }
+    if (Math.abs(spotPos.x - T.x) < 1 && Math.abs(spotPos.by - T.by) < 1) return res();
+    cancelAnimationFrame(spotRaf); const from = {x: spotPos.x, by: spotPos.by, w: spotPos.w, col: spotPos.col.slice()}, t0 = performance.now(), D = 900, lp = (a, b, e) => a + (b - a) * e;
+    const step = now => {
+      const u = Math.min(1, (now - t0) / D), e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+      spotPos = {x: lp(from.x, T.x, e), by: lp(from.by, T.by, e), w: lp(from.w, T.w, e), col: from.col.map((c, k) => lp(c, T.col[k], e))}; setSpot(spotPos);
+      sp.style.opacity = String(1 - 0.35 * Math.sin(Math.PI * u));
+      if (u < 1) spotRaf = requestAnimationFrame(step); else { sp.animate([{opacity: 0.7}, {opacity: 1}, {opacity: 0.85}, {opacity: 1}], {duration: 260}); res(); }
+    };
+    spotRaf = requestAnimationFrame(step);
+  });
+}
+$('spotOn').addEventListener('change', () => { $('spot').style.display = $('spotOn').checked ? 'block' : 'none'; });
+const applyTurnUi = i => { P.forEach((p, k) => $('pl' + k).classList.toggle('cur', k === i)); $('turnLab').textContent = `Tura: ${P[i].n} (kierunek: ${dir === 1 ? 'w prawo →' : '← w lewo'})`; };
+// zmiana tury: awatar wyjezdza na srodek, reflektor sie zaswieca, napis TURA GRACZA, potem awatar wraca na nagrobek, a swiatlo przechodzi na niego
+async function setTurn(i, announce) { turn = i; applyTurnUi(i); if (announce && spotPos) await announceTurn(i); else await spotTo(i, !spotPos); }
+function announceTurn(i, label) {
+  return new Promise(async res => {
+    const st = $('stage').getBoundingClientRect(), avEl = $('av' + i), r = avEl.getBoundingClientRect(), fly = $('flyAv'), D = r.width, k = st.width / 1344, sp = $('spot');
+    fly.style.cssText = `z-index:1;display:block;left:${r.left - st.left}px;top:${r.top - st.top}px;width:${D}px;height:${D}px;--pc:${PCOL[i]}`;
+    fly.innerHTML = `<img src="${avImg(i).src}" alt="">`; avEl.style.visibility = 'hidden';
+    const s = 2.4, cx = st.width / 2, cy = st.height * 0.46, dx = cx - (r.left - st.left + D / 2), dy = cy - (r.top - st.top + D / 2), tf = `translate(${dx}px,${dy}px) scale(${s})`;
+    const hand = $('pl' + i).querySelector('.hand'), hr = hand.getBoundingClientRect();
+    const hdx = (st.left + st.width / 2) - (hr.left + hr.width / 2), hty = st.top + cy + D * s / 2 + hr.height * s / 2 - D * s * 0.2, hdy = hty - (hr.top + hr.height / 2);
+    const handFrom = {translate: '0px 0px', rotate: '0deg', scale: '1'}, handTo = {translate: `${hdx}px ${hdy}px`, rotate: `${-P[i].r}deg`, scale: String(s)};
+    sp.style.opacity = 0.18;
+    hand.animate([handFrom, handTo], {duration: 700, easing: 'cubic-bezier(.3,1.35,.5,1)', fill: 'forwards'});
+    await fly.animate([{transform: 'none'}, {transform: tf}], {duration: 700, easing: 'cubic-bezier(.3,1.35,.5,1)', fill: 'forwards'}).finished;
+    cancelAnimationFrame(spotRaf); spotPos = {x: 672, by: (hty + hr.height * s / 2 - st.top) / k + 8, w: 170, col: hexRgb(PCOL[i])}; setSpot(spotPos);   // reflektor zaswieca sie nad awatarem na srodku
+    sp.style.opacity = 1; sp.animate([{opacity: 0}, {opacity: 1, offset: 0.15}, {opacity: 0.25, offset: 0.27}, {opacity: 1, offset: 0.42}, {opacity: 0.55, offset: 0.52}, {opacity: 1}], {duration: 560});
+    const bn = $('turnBanner'); bn.textContent = label || `TURA GRACZA: ${P[i].n.toLocaleUpperCase('pl')}`; bn.style.setProperty('--tc', PCOL[i]);
+    bn.animate([{opacity: 0, transform: 'translateY(14px) scale(.92)'}, {opacity: 1, transform: 'none'}], {duration: 380, easing: 'ease-out', fill: 'forwards'});
+    await sleep(1700);
+    bn.animate([{opacity: 1}, {opacity: 0}], {duration: 300, fill: 'forwards'});
+    hand.animate([handTo, handFrom], {duration: 650, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards'});
+    const back = fly.animate([{transform: tf}, {transform: 'none'}], {duration: 650, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards'});
+    // reflektor jedzie dokladnie razem z awatarem: ten sam postep animacji, wiec swiatlo zawsze jest nad kotem
+    const T = spotTarget(i), s0 = {by: spotPos.by, w: spotPos.w, col: spotPos.col.slice()}, axEnd = ((r.left - st.left) + D / 2) / k, lp = (u, v, p) => u + (v - u) * p;
+    cancelAnimationFrame(spotRaf); sp.style.opacity = 1;
+    const follow = () => {
+      const p = back.effect.getComputedTiming().progress; if (p == null) return;
+      const rr = fly.getBoundingClientRect(), ax = (rr.left + rr.width / 2 - st.left) / k;
+      spotPos = {x: ax + (T.x - axEnd) * p, by: lp(s0.by, T.by, p), w: lp(s0.w, T.w, p), col: s0.col.map((c, q) => lp(c, T.col[q], p))}; setSpot(spotPos);
+      if (p < 1) spotRaf = requestAnimationFrame(follow);
+    };
+    spotRaf = requestAnimationFrame(follow);
+    await back.finished; cancelAnimationFrame(spotRaf); spotPos = T; setSpot(T);
+    fly.style.display = 'none'; fly.getAnimations().forEach(a => a.cancel()); hand.getAnimations().forEach(a => a.cancel()); avEl.style.visibility = 'visible'; bn.getAnimations().forEach(a => a.cancel()); bn.style.opacity = 0; res();
+  });
+}
+const nextAlive = i => { for (let k = 1; k <= P.length; k++) { const j = ((i + dir * k) % P.length + P.length) % P.length; if (!P[j].dead) return j; } return i; };
+function reverseDir() {                           // lapka obraca sie o 180 stopni w prawo (zgodnie z ruchem wskazowek), kolejka sie odwraca
+  dir = -dir; dirDeg += 180; $('dirPaw').style.transform = `rotate(${dirDeg}deg)`; setTurn(turn, false); say('Kierunek kolejki odwrócony: teraz ' + (dir === 1 ? 'w prawo.' : 'w lewo.'));
+}
+function nopeWindow(ms) {
+  return new Promise(res => {
+    const btn = $('nopeBtn'), ring = $('nopeRing'), C = 2 * Math.PI * 46; ring.style.strokeDasharray = C; ring.style.opacity = 1; btn.disabled = false; btn.classList.add('hot');
+    const an = ring.animate([{strokeDashoffset: 0}, {strokeDashoffset: C}], {duration: ms, easing: 'linear', fill: 'forwards'});
+    const end = v => { clearTimeout(tm); btn.onclick = null; btn.disabled = true; btn.classList.remove('hot'); an.cancel(); ring.style.opacity = 0; res(v); }, tm = setTimeout(() => end(false), ms);
+    btn.onclick = () => end(true);
+  });
+}
+async function playSkip() {
+  if (busy || bombLive()) return; busy = true;
+  try {
+    const i = turn, pl = P[i], w = Math.min(innerWidth * 0.13, 250), h = w * 1.4, el = document.createElement('div');
+    el.style.cssText = `position:fixed;left:50%;top:42%;width:${w}px;height:${h}px;margin:${-h / 2}px 0 0 ${-w / 2}px;z-index:66;pointer-events:none;opacity:0`;
+    el.innerHTML = `<div style="position:absolute;inset:0;border-radius:12px;overflow:hidden;background:#3b3157;box-shadow:0 0 28px 6px rgba(255,200,80,.45),0 12px 36px #000a"><img src="${SKIP}" alt="" style="width:100%;height:100%;object-fit:cover;display:block"></div>`;
+    document.body.appendChild(el);
+    const hr = $('pl' + i).querySelector('.hand').getBoundingClientRect(), dx = hr.left + hr.width / 2 - innerWidth / 2, dy = hr.top + hr.height / 2 - innerHeight * 0.42;
+    say(pl.n + ' zagrywa Skip…');
+    await el.animate([{opacity: 0, transform: `translate(${dx}px,${dy}px) scale(.25) rotate(-10deg)`}, {opacity: 1, transform: 'none'}], {duration: 550, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards'}).finished;
+    let noped = false;
+    if (i !== NOPE_IDX && !P[NOPE_IDX].dead) noped = await nopeWindow(3000); else await sleep(3000);   // Mordeczka ma 3 s na NOPE
+    if (noped) { const st = FX.nope.stamp(el, Object.assign({}, FX.NOPE_DEFAULTS, {shakeTarget: $('app')})); await st.landed; await sleep(160); }   // pieczatka, karta od razu na discard
+    const r = $('discSlab').getBoundingClientRect(), tx = r.left + r.width / 2 - innerWidth / 2, ty = r.top + r.height / 2 - innerHeight * 0.42, sc = r.width / w * 0.92;
+    await el.animate([{transform: 'none'}, {transform: `translate(${tx}px,${ty}px) scale(${sc})`}], {duration: 550, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards'}).finished;
+    setDiscard(SKIP); el.remove();
+    if (noped) FX.nope.stamp($('discSlab').querySelector('.c'), Object.assign({}, FX.NOPE_DEFAULTS, {startScale: 1, slamMs: 30, cardShake: 0, screenShake: 0, splatter: 0}));   // karta z NOPE zostaje na discardzie z pieczatka
+    if (noped) say(`${pl.n} zagrał Skip, ale ${P[NOPE_IDX].n} zagrała NOPE: Skip anulowany, ${pl.n} gra dalej.`);
+    else { await setTurn(nextAlive(i), true); say(`${pl.n} zagrał Skip: tura przechodzi do ${P[turn].n}.`); }
+  } finally { busy = false; }
+}
+// ---------- dobranie karty: wysuwa sie z talii rewersem do gory na miejsce karty bomby; zwykla karta wiruje i leci do gracza (+1 w reku) ----------
+function bombSpot() {
+  const VW = innerWidth, VH = innerHeight, bombW = Math.min(0.22 * VW, VH * 0.5), cs = bombW * 1.25, cw = Math.min(VW * 0.13, 260);
+  return {x: (VW - (bombW + VW * 0.02 + cs)) / 2 + bombW / 2, y: VH * 0.42, w: cw, h: cw * 1.4};
+}
+async function drawCard() {
+  if (busy || bombLive()) return;
+  const i = turn, mode = $('drawMode').value;
+  if (mode === 'bomb' || (mode === 'random' && Math.random() < 0.2)) { $('who').value = i; drawBomb(); return; }   // bomba: normalna scena Lontu
+  busy = true;
+  try {
+    const sp = bombSpot(), dr = $('deckCard').getBoundingClientRect(), el = document.createElement('div');
+    el.style.cssText = `position:fixed;left:${sp.x}px;top:${sp.y}px;width:${sp.w}px;height:${sp.h}px;margin:${-sp.h / 2}px 0 0 ${-sp.w / 2}px;z-index:66;border-radius:12px;overflow:hidden;background:url(/assets/cards/back.jpg) center/cover #3b3157;box-shadow:0 8px 30px #000a;pointer-events:none;opacity:0`;
+    document.body.appendChild(el); say(P[i].n + ' dobiera kartę…');
+    const dx = dr.left + dr.width / 2 - sp.x, dy = dr.top + dr.height / 2 - sp.y, s0 = dr.width / sp.w;
+    const dd = Math.hypot(dx, dy) || 1, ux = -dx / dd, uy = -dy / dd, sl = dr.width * 0.55;
+    await el.animate([{opacity: 1, transform: `translate(${dx}px,${dy}px) scale(${s0})`},
+      {opacity: 1, transform: `translate(${dx + ux * sl * 0.6}px,${dy + uy * sl * 0.6}px) scale(${s0})`, offset: 0.14},
+      {opacity: 1, transform: `translate(${dx + ux * sl}px,${dy + uy * sl - dr.height * 0.03}px) scale(${s0 * 1.05})`, offset: 0.26},
+      {opacity: 1, transform: `translate(${dx * 0.4}px,${dy * 0.4 - 60}px) scale(${(s0 + 1) / 2 + 0.15})`, offset: 0.6}, {opacity: 1, transform: 'none'}],
+      {duration: 520, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'forwards'}).finished;
+    await sleep(190);
+    const hr = $('pl' + i).querySelector('.hand').getBoundingClientRect(), tx = hr.left + hr.width / 2 - sp.x, ty = hr.top + hr.height / 2 - sp.y, sc = ($('stage').getBoundingClientRect().width * 0.022) / sp.h;
+    await el.animate([{transform: 'none'}, {transform: `translate(${tx * 0.5}px,${ty * 0.5 - 50}px) rotate(380deg) scale(${(1 + sc) / 2})`, offset: 0.55}, {transform: `translate(${tx}px,${ty}px) rotate(760deg) scale(${sc})`}],
+      {duration: 420, easing: 'cubic-bezier(.45,0,.8,.7)', fill: 'forwards'}).finished;       // spin i rzut w strone gracza
+    el.remove(); P[i].c = Math.min(MAXC, P[i].c + 1); renderHand(i, true);                   // +1 karta na podgladzie przy nagrobku
+    $('deckCard').animate([{transform: 'translateY(0)'}, {transform: 'translateY(2px)', offset: 0.5}, {transform: 'none'}], {duration: 220});
+    say(`${P[i].n} dobrał kartę (${P[i].c} na ręce).`);
+  } finally { busy = false; }
+}
+function askWho(dead, by) {
+  return new Promise(res => {
+    $('askTitle').textContent = `${by.toLocaleUpperCase('pl')} WYBIERA OSOBĘ DO WSKRZESZENIA`;
+    $('askOpts').innerHTML = dead.map(i => `<button data-i="${i}">${P[i].n}</button>`).join('');
+    $('ask').style.display = 'flex';
+    $('askOpts').onclick = e => { const b = e.target.closest('button'); if (!b) return; $('ask').style.display = 'none'; res(+b.dataset.i); };
+  });
+}
+function reviveFx(i) {
+  return new Promise(res => {
+    const st = $('stage').getBoundingClientRect(), r = $('av' + i).getBoundingClientRect(), D = r.width, cx = r.left + r.width / 2 - st.left, cy = r.top + r.height / 2 - st.top;
+    const box = document.createElement('div'); box.style.cssText = `position:absolute;left:${cx}px;top:${cy}px;width:0;height:0;z-index:7;pointer-events:none`; $('stage').appendChild(box);
+    const mk = css => { const e = document.createElement('div'); e.style.cssText = css; box.appendChild(e); return e; };
+    const fl = mk(`position:absolute;left:${-D * 1.7}px;top:${-D * 1.7}px;width:${D * 3.4}px;height:${D * 3.4}px;border-radius:50%;background:radial-gradient(circle,#fff 0%,rgba(255,244,180,.95) 22%,rgba(182,255,60,.5) 52%,rgba(182,255,60,0) 72%);opacity:0`);
+    fl.animate([{opacity: 0, transform: 'scale(.25)'}, {opacity: 1, transform: 'scale(1)', offset: 0.28}, {opacity: 0, transform: 'scale(1.5)'}], {duration: 1000, easing: 'ease-out', fill: 'forwards'});
+    [[0, 900, 2.6], [160, 1100, 3.4]].forEach(([dl, du, sz]) => {
+      const rg = mk(`position:absolute;left:${-D / 2}px;top:${-D / 2}px;width:${D}px;height:${D}px;border-radius:50%;border:${Math.max(2, D / 16)}px solid #b6ff3c;box-shadow:0 0 ${D / 3}px #b6ff3c;opacity:0`);
+      rg.animate([{opacity: 0.95, transform: 'scale(.6)'}, {opacity: 0, transform: `scale(${sz})`}], {duration: du, delay: dl, easing: 'ease-out', fill: 'forwards'});
+    });
+    for (let k = 0; k < 22; k++) {
+      const a = rnd(0, 6.283), d = rnd(D * 0.8, D * 2.1), s = rnd(D * 0.05, D * 0.12), e = mk(`position:absolute;left:${-s / 2}px;top:${-s / 2}px;width:${s}px;height:${s}px;border-radius:50%;background:${['#fff', '#fff3a8', '#b6ff3c'][k % 3]};box-shadow:0 0 ${s}px ${['#fff', '#ffd166', '#b6ff3c'][k % 3]};opacity:0`);
+      e.animate([{opacity: 1, transform: 'translate(0,0) scale(1)'}, {opacity: 0, transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d - D * 0.4}px) scale(.2)`}], {duration: rnd(800, 1300), delay: 120 + rnd(0, 160), easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards'});
+    }
+    const pl = $('pl' + i); pl.style.transition = 'opacity 1.1s, filter 1.1s';
+    setTimeout(() => { setAlive(i); }, 260);          // kolory wracaja, kot znow zywy (nie spopielony)
+    setTimeout(() => signRise(i), 480);               // tabliczka wstaje
+    setTimeout(() => { box.remove(); pl.style.transition = ''; res(); }, 1700);
+  });
+}
+function resetTable() {
+  zapToken++; stopZapFx(); $('stage').classList.remove('zap'); P.forEach((q, j) => $('pl' + j).classList.remove('zap'));
+  clearTimeout(autoTimer); place = null; $('cut').innerHTML = ''; $('cutBanner').style.display = 'none'; $('psLab').textContent = 'Suwak odblokuje się, gdy gracz ma wtasować bombę.'; $('ps').classList.remove('on'); $('psOk').disabled = true; setDiscard(SKIP); dir = 1; dirDeg = 0; { const p = $('dirPaw'); p.style.transition = 'none'; p.style.transform = 'rotate(0deg)'; void p.offsetWidth; p.style.transition = ''; } setTurn(0); if (bombLive()) ctl.cancel(); FX.summonStop && FX.summonStop(); $('ask').style.display = 'none'; busy = false;
+  P.forEach((p, i) => { p.zapped = false; setAlive(i); const s = SIGNS[i]; s.st = 'up'; s.ang = 0; s.vel = 0; s.cfg.state = 'up'; s.pivot.rotation.x = 0; }); world.invalidate(); say('Stół zresetowany.');
+}
+addEventListener('resize', layoutSlabs);
+// ---------- intro: czarny ekran, otwierajace sie kolo (3 s) ----------
+const INTRO = {hold: 150, open1: 400, squeeze: 150, open2: 800, a: 0.45, b: 0.40};   // suma = 1500 ms
+let introRaf = 0;
+function introReveal() {
+  let _res; const _p = new Promise(r => { _res = r; });
+  const old = document.getElementById('introCv'); if (old) old.remove(); cancelAnimationFrame(introRaf);
+  const cv = document.createElement('canvas'); cv.id = 'introCv';
+  cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;z-index:1000;pointer-events:auto';
+  document.body.appendChild(cv);
+  const dpr = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  const ctx = cv.getContext('2d'), Rmax = Math.hypot(w, h) / 2 + 8;
+  const eo = x => 1 - Math.pow(1 - x, 3), ei = x => x * x * x, eio = x => x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+  const T1 = INTRO.hold, T2 = T1 + INTRO.open1, T3 = T2 + INTRO.squeeze, T4 = T3 + INTRO.open2, A = INTRO.a * Rmax, B = INTRO.b * Rmax;
+  const t0 = performance.now();
+  const step = now => {
+    const ms = now - t0; let r;
+    if (ms < T1) r = 0;
+    else if (ms < T2) r = A * eo((ms - T1) / INTRO.open1);
+    else if (ms < T3) r = A + (B - A) * eio((ms - T2) / INTRO.squeeze);
+    else if (ms < T4) r = B + (Rmax - B) * ei((ms - T3) / INTRO.open2);
+    else { cv.remove(); introRaf = 0; _res(); return; }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, w, h); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
+    if (r > 0.5) { ctx.globalCompositeOperation = 'destination-out'; ctx.beginPath(); ctx.arc(w / 2, h / 2, r, 0, Math.PI * 2); ctx.fill(); }
+    introRaf = requestAnimationFrame(step);
+  };
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
+  introRaf = requestAnimationFrame(step);
+  return _p;
+}
+
+
+// ---------- start gry: PLAY -> pelny ekran -> intro (kolo) -> rozdanie kart ----------
+const START_CARDS = 6;
+P.forEach((p, i) => { p.c = 0; renderHand(i); });          // rece puste, dopoki nie ma rozdania
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function dealOpening() {
+  const stage = $('stage').getBoundingClientRect(), sw = stage.width, n = P.length;
+  P.forEach((p, i) => { p.c = 0; renderHand(i); });
+  const dr = $('deckCard').getBoundingClientRect(), w = dr.width, h = dr.height, sx = dr.left + w / 2, sy = dr.top + h / 2;
+  const layer = document.createElement('div');
+  layer.style.cssText = 'position:fixed;inset:0;z-index:30;pointer-events:none;background:rgba(0,0,0,0);transition:background .45s';
+  document.body.appendChild(layer);
+  const cardH = sw * 0.15, sc = cardH / h, gap = cardH * 5 / 7 * 1.2, cx = stage.left + stage.width / 2, cy = stage.top + stage.height * 0.46;
+  const slot = i => [cx + (i - (n - 1) / 2) * gap, cy];
+  const T = (x, y, rot, s, ry) => `perspective(900px) translate(${x}px,${y}px) rotate(${rot}deg) scale(${s}) rotateY(${ry}deg)`;
+  const R = Math.round(w * 0.07), els = [];
+  for (let i = 0; i < n; i++) {
+    const el = document.createElement('div');
+    el.style.cssText = `position:absolute;left:0;top:0;width:${w}px;height:${h}px;margin:${-h / 2}px 0 0 ${-w / 2}px;transform-style:preserve-3d;will-change:transform`;
+    el.innerHTML = `<div style="position:absolute;inset:0;background:url(/assets/cards/back.jpg) center/cover;border-radius:${R}px;box-shadow:0 4px 14px #000a;backface-visibility:hidden"></div>` +
+      `<div style="position:absolute;inset:0;background:url(/assets/cards/zombie.jpg) center/cover;border-radius:${R}px;box-shadow:0 0 22px 4px rgba(182,255,60,.65);backface-visibility:hidden;transform:rotateY(180deg)"></div>`;
+    el.style.transform = T(sx, sy, 0, 1, 0); el.style.zIndex = String(n - i);      // karta nr 1 na samej gorze stosu, ostatnia najnizej
+    layer.appendChild(el); els.push(el);
+  }
+  // A) wylot z talii na srodek, odkryte
+  const flyA = 900, stepA = 170, lift = w * 0.55;
+  els.forEach((el, i) => {
+    const [tx, ty] = slot(i), rr = (i % 2 ? 1 : -1) * 2.5, dd = Math.hypot(tx - sx, ty - sy) || 1, ux = (tx - sx) / dd, uy = (ty - sy) / dd;
+    el.animate([
+      {transform: T(sx, sy, 0, 1, 0), offset: 0},
+      {transform: T(sx + ux * lift * 0.6, sy + uy * lift * 0.6, rr * 0.3, 1, 0), offset: 0.14, easing: 'ease-out'},
+      {transform: T(sx + ux * lift, sy + uy * lift - h * 0.03, rr * 0.6, 1.05, 0), offset: 0.26},
+      {transform: T(sx + (tx - sx) * 0.6, sy + (ty - sy) * 0.6 - sw * 0.04, rr, (1 + sc) / 2 + 0.1, 90), offset: 0.6},
+      {transform: T(tx, ty, rr * 0.4, sc, 180), offset: 1}
+    ], {duration: flyA, delay: i * stepA, easing: 'cubic-bezier(.3,.1,.3,1)', fill: 'both'});
+    setTimeout(() => { $('deckCard').animate([{transform: 'translateY(0)'}, {transform: 'translateY(3px)', offset: 0.4}, {transform: 'none'}], {duration: 240}); }, i * stepA);
+  });
+  await wait((n - 1) * stepA + flyA);
+  layer.style.background = 'rgba(0,0,0,.5)';
+  await wait(2500);                                              // karty widoczne dla wszystkich
+  // B) odwrot na rewers
+  layer.style.background = 'rgba(0,0,0,0)';
+  els.forEach((el, i) => { const [tx, ty] = slot(i), rr = (i % 2 ? 1 : -1) * 2.5 * 0.4; el.animate([{transform: T(tx, ty, rr, sc, 180)}, {transform: T(tx, ty, rr, sc * 1.06, 270), offset: 0.5}, {transform: T(tx, ty, rr, sc, 360)}], {duration: 380, easing: 'ease-in-out', fill: 'forwards'}); });
+  await wait(400);
+  // C) lot do rak, jak zwykle karty
+  const landH = sw * 0.022, landSc = landH / h, flyC = 650, stepC = 120;
+  await Promise.all(els.map((el, i) => new Promise(res => {
+    const [tx0, ty0] = slot(i), rr = (i % 2 ? 1 : -1) * 2.5 * 0.4;
+    setTimeout(() => {
+      const tr = $('pl' + i).querySelector('.hand').getBoundingClientRect(), tx = tr.left + tr.width / 2, ty = tr.top + tr.height - Math.min(landH, tr.height) / 2, r1 = (Math.random() - 0.5) * 20;
+      el.animate([
+        {transform: T(tx0, ty0, rr, sc, 360)},
+        {transform: T((tx0 + tx) / 2, (ty0 + ty) / 2 - sw * 0.05, (rr + r1) / 2, (sc + landSc) / 2 + 0.1, 360), offset: 0.5},
+        {transform: T(tx, ty, r1, landSc, 360)}
+      ], {duration: flyC, easing: 'cubic-bezier(.35,.1,.3,1)', fill: 'forwards'});
+      setTimeout(() => { el.remove(); P[i].c++; renderHand(i, true); res(); }, flyC);
+    }, i * stepC);
+  })));
+  layer.remove();
+  // D) reszta kart: po jednej do kazdego w kolko
+  await FX.deal({
+    deckEl: $('deckCard'), count: n, cardsEach: START_CARDS - 1, getTarget: i => $('pl' + i).querySelector('.hand'),
+    restHeightPx: landH, stepMs: 110, liftPx: w * 0.55,
+    onLaunch: () => { $('deckCard').animate([{transform: 'translateY(0)'}, {transform: 'translateY(2px)', offset: 0.4}, {transform: 'none'}], {duration: 200}); },
+    onLand: (i, c) => { P[i].c = c + 1; renderHand(i, true); }
+  });
+  P.forEach((p, i) => { p.c = START_CARDS; renderHand(i); });
+  say('Karty rozdane.');
+}
+async function playGame() {
+  $('playBtn').disabled = true;
+  try { await document.documentElement.requestFullscreen(); } catch (e) {}
+  await wait(500); layoutSlabs();                            // pelny ekran zmienia rozmiar sceny
+  const intro = introReveal();
+  requestAnimationFrame(() => $('startScr').remove());       // czarna nakladka znika, gdy kolo juz kryje scene
+  await intro;
+  await wait(250);
+  await dealOpening();
+  await wait(600);
+  const first = Math.floor(Math.random() * P.length);       // losowy gracz zaczyna
+  turn = first; applyTurnUi(first);
+  await announceTurn(first, `GRĘ ROZPOCZYNA ${P[first].n.toLocaleUpperCase('pl')}`);
+  say(`Grę rozpoczyna ${P[first].n}.`);
+}
+$('playBtn').addEventListener('click', playGame);
+// pelny ekran i panel
+let panelWas = false;
+const kick = () => setTimeout(() => dispatchEvent(new Event('resize')), 60);
+function setPanel(show) { document.body.classList.toggle('nopanel', !show); kick(); }
+function togglePanel() { setPanel(document.body.classList.contains('nopanel')); }
+function toggleFs() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
+document.addEventListener('fullscreenchange', () => {
+  const fs = !!document.fullscreenElement; $('fsBtn').textContent = fs ? '✕' : '⛶';
+  if (fs) { panelWas = !document.body.classList.contains('nopanel'); setPanel(false); } else setPanel(panelWas); kick();
+});
+addEventListener('keydown', e => { if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; if (e.key === 'f' || e.key === 'F') toggleFs(); else if (e.key === 'p' || e.key === 'P') togglePanel(); });
+// klik w talie zawsze wyciaga bombe
+$('deckSlab').addEventListener('click', () => drawBomb());
+apply(load()); layoutSlabs(); $('spot').style.opacity = 0; P.forEach(p => FX.bomb.preload({cat: p.cat})); FX.summonPreload(); say('Kliknij PLAY.');
+</script>
+</body>
+</html>

@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Undead Paws - drewniany znak gracza (edytor 3D)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 50% 30%,#2a2142 0%,#120f1c 75%);color:#eee9f7;font-family:Segoe UI,Arial,sans-serif;height:100vh;overflow:hidden}
+#app{position:absolute;inset:0 340px 0 0}
+#stage{position:absolute;left:50%;top:50%;width:min(100%,calc(100vh * 16 / 9));aspect-ratio:16/9;transform:translate(-50%,-50%);background:url(/assets/scenes/scene3.jpg) center/100% 100%;container-type:inline-size}
+.slab{position:absolute;left:0;top:0;width:100px;height:140px;transform-origin:0 0}
+.slab .c{width:100%;height:100%;border-radius:6px;position:relative;box-shadow:0 3px 0 #2a2140,0 6px 0 #2a2140,0 9px 0 #3b3157,0 12px 14px #0008}
+.slab .c img{width:100%;height:100%;object-fit:cover;display:block;border-radius:6px}
+#players{position:absolute;inset:0;z-index:2;pointer-events:none}
+.pl{position:absolute;transform:translate(-50%,-3.2cqw);text-align:center;white-space:nowrap}
+.av{width:6.4cqw;height:6.4cqw;border-radius:50%;overflow:hidden;border:.32cqw solid #7a6aa8;position:relative;margin:.3cqw auto .2cqw;box-shadow:0 0 .6cqw #000a}
+.pl.cur .av{border-color:#ffd166;box-shadow:0 0 1.3cqw #ffd166aa}
+.av img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hand{position:relative;height:2.5cqw;width:12cqw;margin:.2cqw auto 0}
+.hand i{display:block;position:absolute;left:50%;bottom:0;height:2.2cqw;aspect-ratio:5/7;margin-left:-.79cqw;transform-origin:50% 190%;transform:rotate(var(--a));border-radius:3px;border:1px solid #000a;background:url(/assets/cards/back-mini.jpg) center/100% 100% #3b3157;box-shadow:0 0 3px #000a}
+#signLayer{position:absolute;inset:0;z-index:5}
+#modelWrap{position:absolute;inset:0;display:none;background:#1c1830}
+#modelEl{position:absolute;inset:0}
+#panel{position:absolute;right:0;top:0;bottom:0;width:340px;background:#1f1a2b;border-left:1px solid #3a3150;padding:12px;overflow:auto;z-index:100;font-size:13px}
+h1{font-size:16px;margin:0 0 8px}
+h2{font-size:13px;margin:16px 0 4px;color:#ffd166;border-top:1px solid #3a3150;padding-top:10px}
+label{display:block;font-size:12px;color:#b8a9e6;margin-top:8px}
+label span{float:right;color:#fff}
+input[type=range]{width:100%}
+input[type=text],input[type=number],select{width:100%;background:#2f2745;color:#fff;border:1px solid #5b46a0;border-radius:6px;padding:5px}
+button{background:#5b46a0;color:#fff;border:0;border-radius:8px;padding:8px 10px;font-size:14px;cursor:pointer}
+button.alt{background:#3a3150}
+button.red{background:#a8331f}
+button.green{background:#2e8b57}
+button:hover{filter:brightness(1.2)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:6px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tabs button.on{background:#ffd166;color:#241e33;font-weight:700}
+textarea{width:100%;height:150px;margin-top:6px;background:#120f19;color:#bdb5d1;border:1px solid #3a3150;border-radius:6px;font-size:11px}
+.dim{color:#9b93b3;font-size:12px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <div class="slab" id="deckSlab"><div class="c"><img src="/assets/cards/back.jpg" alt=""></div></div>
+    <div class="slab" id="discSlab"><div class="c"><img src="/assets/cards/skip.jpg" alt=""></div></div>
+    <div id="players"></div>
+    <div id="signLayer"></div>
+  </div>
+  <div id="modelWrap"><div id="modelEl"></div></div>
+</div>
+<div id="panel">
+  <h1>Drewniany znak gracza</h1>
+  <div class="tabs"><button id="tabScene" class="on" onclick="tab('scene')">Scena</button><button id="tabModel" onclick="tab('model')">Model 3D</button></div>
+  <div class="dim" style="margin-top:6px" id="hint">Scena: przeciągnij znak myszką, kółko = skala, Q/E = obrót na boki, R/F = pochylenie góra-dół, Delete = usuń.<br>Model 3D: obracaj widok myszką, kółko = przybliżenie.</div>
+
+  <h2>Znaki na scenie</h2>
+  <select id="sel" onchange="pickIdx(+this.value)"></select>
+  <div class="row3"><button class="green" onclick="addSign()">Dodaj</button><button class="alt" onclick="dupSign()">Duplikuj</button><button class="red" onclick="delSign()">Usuń</button></div>
+  <label>Napis na znaku</label><input type="text" id="name" maxlength="14">
+  <label>Obrót (stopnie) <span id="v_yaw"></span></label><input type="range" id="yaw" min="-180" max="180" step="1">
+  <label>Pochylenie góra-dół (stopnie) <span id="v_pitch"></span></label><input type="range" id="pitch" min="-90" max="90" step="1">
+  <label>Skala <span id="v_scale"></span></label><input type="range" id="scale" min="0.3" max="3" step="0.01">
+  <div class="row2"><div><label>Pozycja X</label><input type="number" id="px" step="1"></div><div><label>Pozycja Y</label><input type="number" id="py" step="1"></div></div>
+
+  <h2>Animacje</h2>
+  <div class="row2"><button class="red" onclick="doFall(false)">Upadnij</button><button class="green" onclick="doRise(false)">Wstań</button></div>
+  <div class="row2"><button class="red" onclick="doFall(true)">Wszystkim upadek</button><button class="green" onclick="doRise(true)">Wszystkim wstań</button></div>
+  <button class="alt" style="width:100%;margin-top:6px" onclick="doCycle()">Test: upadek, pauza, wstanie</button>
+  <label>Czas upadku (ms) <span id="v_fallMs"></span></label><input type="range" id="fallMs" min="300" max="1600" step="10">
+  <label>Ziemia spod spodu (ilość) <span id="v_earth"></span></label><input type="range" id="earth" min="0" max="2.5" step="0.05">
+  <label>Sztywność sprężyny przy wstawaniu <span id="v_stiff"></span></label><input type="range" id="stiff" min="5" max="22" step="0.5">
+  <label>Tłumienie sprężyny (mniej = większe bujanie) <span id="v_damping"></span></label><input type="range" id="damping" min="0.1" max="0.9" step="0.01">
+
+  <h2>Kształt deski (wszystkie znaki)</h2>
+  <label>Długość <span id="v_w"></span></label><input type="range" id="w" min="0.8" max="3" step="0.01">
+  <label>Wysokość deski <span id="v_h"></span></label><input type="range" id="h" min="0.25" max="1" step="0.01">
+  <label>Grubość <span id="v_t"></span></label><input type="range" id="t" min="0.04" max="0.25" step="0.005">
+  <label>Wysokość nóżek <span id="v_legH"></span></label><input type="range" id="legH" min="0.05" max="0.6" step="0.01">
+
+  <h2>Konfiguracja</h2>
+  <div class="row2"><button class="alt" onclick="showCfg()">Pokaż konfigurację</button><button class="alt" onclick="resetAll()">Resetuj wszystko</button></div>
+  <textarea id="cfgOut" readonly placeholder="Tu pojawi się konfiguracja znaków. Skopiuj i wklej w czacie."></textarea>
+</div>
+<script src="/vendor/three.min.js"></script>
+<script src="/vendor/OrbitControls.js"></script>
+<script src="/fx-sign.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const CATS = '/assets/fx/cats', SW = 1344, SH = 756, KEY = 'fx_sign_cfg3';
+
+// ---------- tlo: scena, talia, odrzucone, gracze (stale, tylko podglad) ----------
+const SLABS = {deckSlab: [[423, 249], [600, 249], [600, 496], [423, 496]], discSlab: [[746.4, 249], [923.6, 249], [923.6, 496], [746.4, 496]]};
+function homography(src, dst) {
+  const A = [], B = [];
+  for (let i = 0; i < 4; i++) { const [x, y] = src[i], [u, v] = dst[i]; A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); B.push(u); A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); B.push(v); }
+  for (let c = 0; c < 8; c++) { let p = c; for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    [A[c], A[p]] = [A[p], A[c]]; [B[c], B[p]] = [B[p], B[c]];
+    for (let r = 0; r < 8; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let k = c; k < 8; k++) A[r][k] -= f * A[c][k]; B[r] -= f * B[c]; } }
+  return B.map((b, i) => b / A[i][i]);
+}
+function layoutSlabs() {
+  const k = $('stage').getBoundingClientRect().width / SW;
+  Object.keys(SLABS).forEach(id => { const el = $(id), W = el.offsetWidth, H = el.offsetHeight;
+    const m = homography([[0, 0], [W, 0], [W, H], [0, H]], SLABS[id].map(p => [p[0] * k, p[1] * k]));
+    el.style.transform = `matrix3d(${m[0]},${m[3]},0,${m[6]},${m[1]},${m[4]},0,${m[7]},0,0,1,0,${m[2]},${m[5]},0,1)`; });
+}
+const PLY = [{x: 338, y: 128, r: -4.8, c: 6, cat: 'niebieski', av: [-0.9, -6.1], hd: [-2.7, -44.6]}, {x: 558, y: 124, r: -1.5, c: 4, cat: 'sfinks', av: [-2.7, -16], hd: [-6.4, -54.6]},
+             {x: 785, y: 123, r: 1, c: 7, cat: 'szary', av: [-0.9, -14.2], hd: [-3.6, -55.5]}, {x: 1006, y: 132, r: 5.5, c: 5, cat: 'czarny', cur: 1, av: [-0.9, -13.3], hd: [-5.5, -54.6]}];
+const u = v => (v / 13.44).toFixed(3) + 'cqw';
+$('players').innerHTML = PLY.map(p => `<div class="pl ${p.cur ? 'cur' : ''}" style="left:${(p.x / 13.44).toFixed(2)}%;top:${(p.y / 7.56).toFixed(2)}%"><div class="av" style="transform:translate(${u(p.av[0])},${u(p.av[1])})"><img src="${CATS}/${p.cat}/avatar-idle.webp" alt=""></div><div class="hand" style="transform:translate(${u(p.hd[0])},${u(p.hd[1])}) rotate(${p.r}deg)">${Array.from({length: p.c}, (_, j) => `<i style="--a:${((j - (p.c - 1) / 2) * Math.min(11, 56 / (p.c - 1))).toFixed(1)}deg"></i>`).join('')}</div></div>`).join('');
+
+// ---------- konfiguracja znakow ----------
+// FINALNA konfiguracja (wklejona przez Michala): znaki stoja przy nagrobkach, padaja na twarz
+const DEF = () => ({shape: Object.assign({}, FX.SIGN_SHAPE_DEF), anim: Object.assign({}, FX.SIGN_ANIM_DEF),
+  signs: [['Damian', 345.9, 209.99, 11, 0.96], ['Aga', 562.55, 195.83, 0, 1], ['Agusia', 785.91, 196.73, -2, 1], ['Mordeczka', 995.08, 212.21, -11, 1.01]]
+    .map(([name, x, y, yaw, scale]) => ({name, x, y, yaw, pitch: 0, scale, state: 'up'}))});
+let C = DEF(); try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.shape && s.signs) C = s; } catch (e) {}
+const scene = new FX.SignWorld($('signLayer'), {mode: 'scene'}), model = new FX.SignWorld($('modelEl'), {mode: 'model'});
+let cur = null, msign = null, view = 'scene', drag = null;
+function applyShapeAnim() { scene.setShape(C.shape); model.setShape(C.shape); Object.assign(scene.anim, C.anim); Object.assign(model.anim, C.anim); }
+function save() { localStorage.setItem(KEY, JSON.stringify(C)); }
+function collect() { C.signs = scene.signs.map(s => Object.assign({}, s.cfg)); save(); }
+
+function refreshSel() {
+  $('sel').innerHTML = scene.signs.map((s, i) => `<option value="${i}" ${s === cur ? 'selected' : ''}>${i + 1}. ${s.cfg.name || '(bez napisu)'}</option>`).join('');
+  const has = !!cur; ['name', 'yaw', 'pitch', 'scale', 'px', 'py'].forEach(id => { $(id).disabled = !has; });
+  if (!cur) return; const c = cur.cfg; $('name').value = c.name; $('yaw').value = c.yaw; $('pitch').value = c.pitch || 0; $('scale').value = c.scale; $('px').value = Math.round(c.x); $('py').value = Math.round(c.y);
+  $('v_yaw').textContent = Math.round(c.yaw) + '°'; $('v_pitch').textContent = Math.round(c.pitch || 0) + '°'; $('v_scale').textContent = (+c.scale).toFixed(2);
+}
+function syncModel() {
+  if (!cur) { if (msign) { model.removeSign(msign); msign = null; } return; }
+  const c = Object.assign({}, cur.cfg, {x: 0, y: 0});
+  if (!msign) { msign = model.addSign(c); } else { const nameChanged = msign.cfg.name !== c.name; Object.assign(msign.cfg, c); if (nameChanged) model.rebuild(msign); else model.place(msign); }
+}
+function selectSign(s) { cur = s; scene.select(s); refreshSel(); syncModel(); }
+function pickIdx(i) { selectSign(scene.signs[i] || null); }
+function touch() { collect(); refreshSel(); syncModel(); }
+function addSign() { const s = scene.addSign({name: 'Gracz ' + (scene.signs.length + 1), x: 672, y: 560, yaw: 0, scale: 1}); selectSign(s); collect(); }
+function dupSign() { if (!cur) return; const s = scene.addSign(Object.assign({}, cur.cfg, {x: Math.min(SW - 40, cur.cfg.x + 90), y: Math.min(SH - 20, cur.cfg.y + 20), state: 'up'})); selectSign(s); collect(); }
+function delSign() { if (!cur) return; const s = cur; scene.removeSign(s); selectSign(scene.signs[0] || null); collect(); }
+
+$('name').addEventListener('input', e => { if (!cur) return; cur.cfg.name = e.target.value || ' '; scene.rebuild(cur); touch(); });
+$('yaw').addEventListener('input', e => { if (!cur) return; cur.cfg.yaw = +e.target.value; scene.place(cur); touch(); });
+$('pitch').addEventListener('input', e => { if (!cur) return; cur.cfg.pitch = +e.target.value; scene.place(cur); touch(); });
+$('scale').addEventListener('input', e => { if (!cur) return; cur.cfg.scale = +e.target.value; scene.place(cur); touch(); });
+['px', 'py'].forEach(id => $(id).addEventListener('input', () => { if (!cur) return; cur.cfg.x = +$('px').value; cur.cfg.y = +$('py').value; scene.place(cur); collect(); }));
+['w', 'h', 't', 'legH'].forEach(id => { $(id).value = C.shape[id]; $('v_' + id).textContent = (+C.shape[id]).toFixed(2);
+  $(id).addEventListener('input', e => { C.shape[id] = +e.target.value; $('v_' + id).textContent = (+e.target.value).toFixed(2); scene.setShape({[id]: C.shape[id]}); model.setShape({[id]: C.shape[id]}); if (cur && view === 'scene') scene.select(cur); save(); }); });
+['fallMs', 'earth', 'stiff', 'damping'].forEach(id => { $(id).value = C.anim[id]; $('v_' + id).textContent = (+C.anim[id]).toFixed(id === 'fallMs' ? 0 : 2);
+  $(id).addEventListener('input', e => { C.anim[id] = +e.target.value; $('v_' + id).textContent = (+e.target.value).toFixed(id === 'fallMs' ? 0 : 2); Object.assign(scene.anim, C.anim); Object.assign(model.anim, C.anim); save(); }); });
+
+// ---------- animacje ----------
+function worldOf() { return view === 'scene' ? scene : model; }
+function doFall(all) { if (all) { scene.signs.forEach(s => scene.fall(s)); } else if (cur) scene.fall(cur); if (msign && (all || cur)) model.fall(msign); collect(); }
+function doRise(all) { if (all) { scene.signs.forEach(s => scene.rise(s)); } else if (cur) scene.rise(cur); if (msign && (all || cur)) model.rise(msign); collect(); }
+function doCycle() { doFall(false); setTimeout(() => doRise(false), (C.anim.fallMs + 1500)); }
+
+// ---------- edycja na scenie: przeciaganie, kolko, klawisze ----------
+const cvs = scene.renderer.domElement;
+cvs.addEventListener('pointerdown', e => {
+  const s = scene.pick(e.clientX, e.clientY); selectSign(s); if (!s) return;
+  const [px, py] = scene.pxFromClient(e.clientX, e.clientY); drag = {s, dx: s.cfg.x - px, dy: s.cfg.y - py}; cvs.setPointerCapture(e.pointerId);
+});
+cvs.addEventListener('pointermove', e => { if (!drag) return; const [px, py] = scene.pxFromClient(e.clientX, e.clientY);
+  drag.s.cfg.x = Math.max(0, Math.min(SW, px + drag.dx)); drag.s.cfg.y = Math.max(0, Math.min(SH, py + drag.dy)); scene.place(drag.s); scene.select(drag.s); refreshSel(); });
+cvs.addEventListener('pointerup', () => { if (!drag) return; drag = null; collect(); });
+cvs.addEventListener('wheel', e => { if (!cur) return; e.preventDefault(); cur.cfg.scale = Math.max(0.3, Math.min(3, +(cur.cfg.scale * (e.deltaY < 0 ? 1.05 : 1 / 1.05)).toFixed(3))); scene.place(cur); scene.select(cur); touch(); }, {passive: false});
+addEventListener('keydown', e => {
+  if (!cur || view !== 'scene' || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  if (e.key === 'q' || e.key === 'Q') { cur.cfg.yaw = ((cur.cfg.yaw - 5 + 540) % 360) - 180; scene.place(cur); scene.select(cur); touch(); }
+  else if (e.key === 'e' || e.key === 'E') { cur.cfg.yaw = ((cur.cfg.yaw + 5 + 540) % 360) - 180; scene.place(cur); scene.select(cur); touch(); }
+  else if (e.key === 'r' || e.key === 'R') { cur.cfg.pitch = Math.max(-90, Math.min(90, (cur.cfg.pitch || 0) + 5)); scene.place(cur); scene.select(cur); touch(); }
+  else if (e.key === 'f' || e.key === 'F') { cur.cfg.pitch = Math.max(-90, Math.min(90, (cur.cfg.pitch || 0) - 5)); scene.place(cur); scene.select(cur); touch(); }
+  else if (e.key === 'Delete') delSign();
+});
+function tab(v) {
+  view = v; $('tabScene').classList.toggle('on', v === 'scene'); $('tabModel').classList.toggle('on', v === 'model');
+  $('modelWrap').style.display = v === 'model' ? 'block' : 'none'; $('stage').style.visibility = v === 'scene' ? 'visible' : 'hidden';
+  if (v === 'model') { model.resize(); syncModel(); model.invalidate(); } else { scene.resize(); layoutSlabs(); scene.invalidate(); }
+}
+function showCfg() {
+  collect(); const r = v => +(+v).toFixed(2);
+  $('cfgOut').value = JSON.stringify({widok: 'scena 1344x756 (kamera: fov 30, dystans 20, pochylenie 45 stopni)', ksztalt: {dlugosc: r(C.shape.w), wysokosc: r(C.shape.h), grubosc: r(C.shape.t), nozki: r(C.shape.legH)},
+    animacja: {czasUpadkuMs: C.anim.fallMs, ziemia: r(C.anim.earth), sztywnosc: r(C.anim.stiff), tlumienie: r(C.anim.damping)},
+    znaki: C.signs.map(s => ({napis: s.name, x: r(s.x), y: r(s.y), obrot: r(s.yaw), pochylenie: r(s.pitch || 0), skala: r(s.scale), stan: s.state === 'down' ? 'lezy' : 'stoi'}))}, null, 2); $('cfgOut').select();
+}
+function resetAll() { localStorage.removeItem(KEY); location.reload(); }
+addEventListener('resize', layoutSlabs);
+
+// start
+applyShapeAnim(); C.signs.forEach(c => scene.addSign(c)); layoutSlabs(); selectSign(scene.signs[0] || null); scene.invalidate();
+</script>
+</body>
+</html>

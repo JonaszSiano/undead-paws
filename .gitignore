@@ -1,3 +1,6 @@
 ﻿node_modules/
 # oryginalne grafiki kart nie trafiają do repozytorium ani na publiczny serwer
 assets/cards/
+menu/music.mp3
+menu/bg.gif
+assets/fx/cats/*/avatar-idle.orig.webp

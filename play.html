@@ -38,6 +38,13 @@ button:disabled{opacity:.4}
 #modal{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;z-index:9;padding:16px}
 #modal .in{background:#2a2240;border:1px solid #7a6aa8;border-radius:10px;padding:16px;width:100%;max-width:420px;text-align:center}
 #modal p{white-space:pre-line}
+#cats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0 12px}
+.catopt{position:relative;background:#2f2745;border:3px solid #3a3150;border-radius:14px;padding:6px;margin:0;width:auto;color:#e8e4f0;font-size:14px;cursor:pointer}
+.catopt img{display:block;width:100%;aspect-ratio:1;border-radius:50%;object-fit:cover;background:#1a1526}
+.catopt.sel{border-color:#ffd166;box-shadow:0 0 14px #ffd16688}
+.catopt.taken{opacity:.35;filter:grayscale(.8)}
+.catopt b{display:block;margin-top:4px}
+#myCat{width:84px;height:84px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 8px;border:3px solid #ffd166;background:#1a1526}
 #over{margin:10px 12px;padding:12px;background:#2e8b57;border-radius:8px;text-align:center;font-size:18px}
 </style>
 </head>
@@ -47,13 +54,16 @@ button:disabled{opacity:.4}
 <div id="join" class="box">
   <div>Wybierz nazwę gracza:</div>
   <input id="name" maxlength="20" placeholder="np. Mordo" autocomplete="off">
+  <div style="margin-top:6px">Wybierz kota:</div>
+  <div id="cats"></div>
   <button onclick="join()">Dołącz do lobby</button>
   <div id="err"></div>
   <div id="who" style="margin-top:14px;font-size:14px"></div>
 </div>
 
 <div id="lobby" class="box hide">
-  <div>Jesteś w lobby jako <b id="me"></b>.</div>
+  <img id="myCat" alt="">
+  <div style="text-align:center">Jesteś w lobby jako <b id="me"></b>.</div>
   <div class="dim" style="margin:8px 0">Kliknij Ready. Gdy wszyscy są gotowi, ktokolwiek klika „Start gry”.</div>
   <button id="readyBtn" onclick="toggleReady()">Ready</button>
   <button onclick="startGame()">Start gry</button>
@@ -85,6 +95,16 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 let token = localStorage.getItem('up_token');
 if (!token) { token = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now()); localStorage.setItem('up_token', token); }
 $('name').value = localStorage.getItem('up_name') || '';
+const CATS = [['czarny', 'Czarny'], ['niebieski', 'Niebieski'], ['sfinks', 'Sfinks'], ['szary', 'Szary']];
+let myCat = localStorage.getItem('up_cat') || '', takenCats = new Set(), lastP = {};
+function drawCats(){
+  if (myCat && takenCats.has(myCat)) myCat = '';                       // ktos zajal mojego kota: wybierz ponownie
+  $('cats').innerHTML = CATS.map(([id, label]) => {
+    const taken = takenCats.has(id);
+    return `<button class="catopt ${myCat === id ? 'sel' : ''} ${taken ? 'taken' : ''}" ${taken ? 'disabled' : ''} onclick="pickCat('${id}')"><img src="/assets/fx/cats/${id}/avatar-idle.webp" alt=""><b>${label}</b>${taken ? '<span class="dim">zajęty</span>' : ''}</button>`;
+  }).join('');
+}
+function pickCat(id){ if (takenCats.has(id)) return; myCat = id; localStorage.setItem('up_cat', id); drawCats(); }
 let slot = null, ready = false, es = null, v = null, selected = new Set(), lastPromptId = 0, pendTimer = null;
 
 // ping co 4-6 min (losowo), dopóki strona jest otwarta
@@ -112,10 +132,11 @@ function stage(){
 async function join(){
   const name = $('name').value.trim();
   if (!name){ $('err').textContent = 'Wpisz nazwę.'; return; }
-  const r = await post('/api/join', {token, name});
+  if (!myCat){ $('err').textContent = 'Wybierz kota.'; return; }
+  const r = await post('/api/join', {token, name, cat: myCat});
   if (!r.ok){ $('err').textContent = r.data.error || 'Błąd'; return; }
-  localStorage.setItem('up_name', name);
-  slot = r.data.slot; ready = r.data.ready; $('me').textContent = r.data.name || name;
+  localStorage.setItem('up_name', name); $('err').textContent = '';
+  slot = r.data.slot; ready = r.data.ready; $('me').textContent = r.data.name || name; $('myCat').src = `/assets/fx/cats/${r.data.cat}/avatar-idle.webp`;
   openEvents(); stage();
 }
 async function toggleReady(){
@@ -151,13 +172,18 @@ function drawWho(p){
     const d = p[s];
     if (!d) return `<div class="dim">Miejsce ${i + 1}: wolne</div>`;
     const st = !d.online ? 'offline' : d.ready ? '<span class="ok">READY</span>' : 'nie gotowy';
-    return `<div><b>${esc(d.name)}</b> - ${st}</div>`;
+    return `<div><b>${esc(d.name)}</b>${d.bot ? ' (AI)' : ''} - ${st}</div>`;
   }).join('');
   const html = '<div class="dim" style="margin-bottom:4px">Przy stole:</div>' + rows;
   $('who').innerHTML = html; $('who2').innerHTML = html;
 }
 const watch = new EventSource('/lobby-events');
-watch.addEventListener('presence', e => drawWho(JSON.parse(e.data)));
+watch.addEventListener('presence', e => {
+  lastP = JSON.parse(e.data); drawWho(lastP);
+  takenCats = new Set(Object.keys(lastP).filter(s => lastP[s] && lastP[s].cat && !(slot && s === slot)).map(s => lastP[s].cat));
+  if (!slot) drawCats();
+});
+drawCats();
 
 // ---------- gra ----------
 function renderGame(){
@@ -235,8 +261,8 @@ function showPrompt(pr){
 (async () => {
   const name = localStorage.getItem('up_name');
   if (!name) { stage(); return; }
-  const r = await post('/api/join', {token, name});
-  if (r.ok){ slot = r.data.slot; ready = r.data.ready; $('me').textContent = r.data.name || name; openEvents(); }
+  const r = await post('/api/join', {token, name, cat: myCat});
+  if (r.ok){ slot = r.data.slot; ready = r.data.ready; $('me').textContent = r.data.name || name; $('myCat').src = `/assets/fx/cats/${r.data.cat}/avatar-idle.webp`; openEvents(); }
   stage();
 })();
 </script>

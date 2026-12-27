@@ -8,11 +8,12 @@ const {createGame} = require('./game');
 
 const PORT = process.env.PORT || 3000;
 const ROOT = __dirname;
-const MIME = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.jpg':'image/jpeg','.gif':'image/gif','.svg':'image/svg+xml','.webm':'video/webm','.png':'image/png','.css':'text/css','.json':'application/json'};
+const MIME = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.jpg':'image/jpeg','.gif':'image/gif','.svg':'image/svg+xml','.webm':'video/webm','.png':'image/png','.webp':'image/webp','.ttf':'font/ttf','.mp3':'audio/mpeg','.css':'text/css','.json':'application/json'};
 
 const SLOTS = ['a', 'b', 'c', 'd', 'e'];                                  // do 5 graczy
+const CATS = ['czarny', 'niebieski', 'sfinks', 'szary'];                  // koty do wyboru (po jednym na gracza)
 const mapSlots = f => Object.fromEntries(SLOTS.map(s => [s, f(s)]));
-const lobby = mapSlots(() => null);                // {token, name, ready}
+const lobby = mapSlots(() => null);                // {token, name, ready, cat, bot}
 const phones = mapSlots(() => new Set());          // strumienie SSE graczy
 const views = mapSlots(() => null);                // widoki z trybu sandbox (host)
 const hostClients = new Set();
@@ -32,7 +33,7 @@ function lanIps() {
 }
 const sse = (res, event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
 const presence = () => mapSlots(s => lobby[s]
-  ? {name: lobby[s].name, ready: lobby[s].ready, online: phones[s].size > 0} : null);
+  ? {name: lobby[s].name, ready: lobby[s].ready, online: lobby[s].bot ? true : phones[s].size > 0, cat: lobby[s].cat || null, bot: !!lobby[s].bot} : null);
 const pushHost = (event, data) => hostClients.forEach(r => sse(r, event, data));
 const pushPresence = () => { pushHost('presence', presence()); watchers.forEach(r => sse(r, 'presence', presence())); };
 const slotOf = token => SLOTS.find(s => lobby[s] && lobby[s].token === token);
@@ -61,6 +62,7 @@ function handleAct(s, b) {
     if (gameRunning()) return {ok: false, error: 'Gra już trwa.'};
     const entries = SLOTS.filter(x => lobby[x]).map(x => ({slot: x, name: lobby[x].name, ready: lobby[x].ready}));
     if (entries.length < 2) return {ok: false, error: 'Potrzeba co najmniej 2 graczy.'};
+    if (SLOTS.some(x => lobby[x] && lobby[x].bot)) return {ok: false, error: 'Gra z AI nie jest jeszcze dostępna.'};
     const nr = entries.filter(e => !e.ready);
     if (nr.length) return {ok: false, error: 'Nie są gotowi: ' + nr.map(e => e.name).join(', ') + '.'};
     if (game) game.destroy();
@@ -129,10 +131,15 @@ const server = http.createServer(async (req, res) => {
         s = SLOTS.find(x => !lobby[x]);
       }
       if (!s) return json(res, 409, {error: 'Stół jest pełny.'});
-      lobby[s] = {token: tk, name: gameRunning() ? lobby[s].name : name, ready: lobby[s] ? lobby[s].ready : false};
+      const reqCat = String(b.cat || '').trim();
+      if (reqCat && !CATS.includes(reqCat)) return json(res, 400, {error: 'Nieznany kot.'});
+      const wantCat = reqCat || (lobby[s] && lobby[s].cat) || '';
+      if (!wantCat) return json(res, 400, {error: 'Wybierz kota.'});
+      if (SLOTS.some(x => x !== s && lobby[x] && lobby[x].cat === wantCat)) return json(res, 409, {error: 'Ten kot jest już zajęty. Wybierz innego.'});
+      lobby[s] = {token: tk, name: gameRunning() ? lobby[s].name : name, ready: lobby[s] ? lobby[s].ready : false, cat: gameRunning() ? lobby[s].cat : wantCat};
       console.log(`[join] ${lobby[s].name} -> ${s.toUpperCase()}`);
       pushPresence();
-      return json(res, 200, {slot: s, ready: lobby[s].ready, name: lobby[s].name});
+      return json(res, 200, {slot: s, ready: lobby[s].ready, name: lobby[s].name, cat: lobby[s].cat});
     } catch (e) { return json(res, 400, {error: 'bad'}); }
   }
   if (u.pathname === '/api/ready' && req.method === 'POST') {
@@ -177,6 +184,27 @@ const server = http.createServer(async (req, res) => {
       return json(res, r.ok ? 200 : 400, r);
     } catch (e) { return json(res, 400, {ok: false, error: 'bad'}); }
   }
+  if (u.pathname === '/api/host/bot' && req.method === 'POST') {     // AI do lobby (na razie tylko, zeby dalo sie wystartowac)
+    try {
+      const b = await readBody(req);
+      if (gameRunning()) return json(res, 409, {error: 'Gra trwa.'});
+      if (b.action === 'add') {
+        const s = SLOTS.find(x => !lobby[x]), cat = CATS.find(c => !SLOTS.some(x => lobby[x] && lobby[x].cat === c));
+        if (!s || !cat) return json(res, 409, {error: 'Brak wolnego miejsca albo kota.'});
+        let k = 1; while (SLOTS.some(x => lobby[x] && lobby[x].name === 'AI ' + k)) k++;
+        lobby[s] = {token: '__bot_' + s, name: 'AI ' + k, ready: true, bot: true, cat};
+        console.log(`[bot] + ${lobby[s].name} (${cat})`); pushPresence();
+        return json(res, 200, {ok: true});
+      }
+      if (b.action === 'remove') {
+        const s = SLOTS.slice().reverse().find(x => lobby[x] && lobby[x].bot);
+        if (!s) return json(res, 409, {error: 'Nie ma żadnego AI.'});
+        console.log(`[bot] - ${lobby[s].name}`); lobby[s] = null; views[s] = null; pushPresence();
+        return json(res, 200, {ok: true});
+      }
+      return json(res, 400, {error: 'bad'});
+    } catch (e) { return json(res, 400, {error: 'bad'}); }
+  }
   if (u.pathname === '/api/host/state' && req.method === 'POST') {   // sandbox hosta
     try {
       const body = await readBody(req);
@@ -206,6 +234,7 @@ const server = http.createServer(async (req, res) => {
   // pliki statyczne; dla wejść publicznych zamiast grafik kart serwujemy własne placeholdery
   const publicMode = process.env.PUBLIC === '1' || viaProxy;
   let p = u.pathname === '/' ? '/index.html' : decodeURIComponent(u.pathname);
+  if (p.endsWith('/')) p += 'index.html';
   const m = p.match(/^\/assets\/cards\/([a-z0-9_-]+)\.jpg$/i);
   if (publicMode && m) p = `/assets/placeholders/${m[1]}.svg`;
   const file = path.normalize(path.join(ROOT, p));
@@ -214,6 +243,15 @@ const server = http.createServer(async (req, res) => {
   fs.readFile(file, (err, data) => {
     if (err) { res.statusCode = 404; return res.end('404'); }
     res.setHeader('Content-Type', MIME[path.extname(file)] || 'application/octet-stream');
+    res.setHeader('Accept-Ranges', 'bytes');
+    const rg = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');                  // zakresy: potrzebne audio (zapetlanie muzyki)
+    if (rg && (rg[1] || rg[2])) {
+      const a = rg[1] === '' ? Math.max(0, data.length - Number(rg[2])) : Number(rg[1]);
+      const e = rg[1] === '' || rg[2] === '' ? data.length - 1 : Math.min(Number(rg[2]), data.length - 1);
+      if (a > e || a >= data.length) { res.statusCode = 416; res.setHeader('Content-Range', `bytes */${data.length}`); return res.end(); }
+      res.statusCode = 206; res.setHeader('Content-Range', `bytes ${a}-${e}/${data.length}`);
+      return res.end(data.subarray(a, e + 1));
+    }
     res.end(data);
   });
 });

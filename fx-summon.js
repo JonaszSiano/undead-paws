@@ -30,7 +30,7 @@
     const o = Object.assign({}, DEF, opts || {});
     if (current) current.cancel();
     const k = 1 / Math.max(0.2, o.speed), T = ms => ms * k;
-    const layer = mk('div', 'position:fixed;inset:0;z-index:50;pointer-events:none;overflow:hidden;font-family:Segoe UI,Arial,sans-serif');
+    const layer = mk('div', 'position:fixed;inset:0;z-index:70;pointer-events:none;overflow:hidden;font-family:Segoe UI,Arial,sans-serif');
     document.body.appendChild(layer);
     const timers = [], anims = []; let raf = 0, cardRaf = 0, stopped = false, resolveFn;
     const A = (el, frames, opt) => { const a = el.animate(frames, Object.assign({fill: 'forwards'}, opt)); anims.push(a); return a; };
@@ -116,7 +116,19 @@
       const step = now => { if (stopped) return; const e = (now - t0) * o.speed; drawFrame(frameAt(nativeAt(e))); if (e < E1 + D2) cardRaf = requestAnimationFrame(step); };
       cardRaf = requestAnimationFrame(step);
     });
+    const FLY = o.flyTo ? 750 : 0;
     at(RISE_END + E1, () => {
+      if (o.flyTo) {                           // karta nie rozplywa sie: leci na stos odrzuconych i w locie zmienia sie na oryginalna grafike
+        const tr = o.flyTo.getBoundingClientRect(), cr = card.getBoundingClientRect();
+        if (tr.width > 0) {
+          const dx = tr.left + tr.width / 2 - (cr.left + cr.width / 2), dy = tr.top + tr.height / 2 - (cr.top + cr.height / 2), sc = tr.width / cr.width * 0.92;
+          const ov = mk('img', 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0', card); ov.src = o.img; ov.alt = '';
+          A(ov, [{opacity: 0}, {opacity: 1}], {duration: T(FLY * 0.65), delay: T(FLY * 0.2)});
+          A(card, [{transform: 'translate(-50%,0) scale(1)'}, {transform: `translate(calc(-50% + ${dx}px),${dy}px) scale(${sc})`}], {duration: T(FLY), easing: 'cubic-bezier(.5,0,.2,1)'});
+          Array.from(layer.children).forEach(c => { if (c !== card) A(c, [{opacity: 0}], {duration: T(450), easing: 'ease-in'}); });
+          return;
+        }
+      }
       A(card, [{opacity: 1, transform: 'translate(-50%,0) scale(1)', filter: 'brightness(1)'},
                {opacity: 1, transform: 'translate(-50%,-2vh) scale(1.03)', filter: 'brightness(1.7)', offset: .45},
                {opacity: 0, transform: 'translate(-50%,-7vh) scale(.9)', filter: 'brightness(2.8)'}], {duration: T(D2), easing: 'ease-in'});
@@ -141,8 +153,8 @@
     at(700, () => { const a = target.animate(shakeFrames(40), {duration: T(1300), easing: 'linear'}); anims.push(a); });
 
     // 8) wygaszenie i sprzątanie
-    const TOTAL = RISE_END + E1 + D2 + 350;
-    at(TOTAL - 600, () => A(layer, [{opacity: 1}, {opacity: 0}], {duration: T(600), easing: 'ease-in'}));
+    const TOTAL = o.flyTo ? RISE_END + E1 + FLY + 120 : RISE_END + E1 + D2 + 350;
+    if (!o.flyTo) at(TOTAL - 600, () => A(layer, [{opacity: 1}, {opacity: 0}], {duration: T(600), easing: 'ease-in'}));
     const done = new Promise(res => { resolveFn = res; });
     at(TOTAL, () => cancel(true));
     function cancel(finished) {

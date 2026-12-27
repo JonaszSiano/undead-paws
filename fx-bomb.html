@@ -8,9 +8,30 @@
 *{box-sizing:border-box}
 body{margin:0;background:radial-gradient(ellipse at 50% 30%,#2a2142 0%,#120f1c 75%);color:#eee9f7;font-family:Segoe UI,Arial,sans-serif;height:100vh;overflow:hidden}
 #app{position:absolute;inset:0 340px 0 0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:3vh 2vw}
-.row{display:flex;gap:1.2vw}
-.pl{padding:1vh 1.6vw;background:#241e33;border-radius:12px;text-align:center;font-size:2.2vh}
-.pl.cur{outline:3px solid #ffd166}
+#players{position:absolute;inset:0;z-index:2}
+#app>.dim{position:relative;z-index:1}
+#stage{position:absolute;left:50%;top:50%;width:min(100%,calc(100vh * 16 / 9));aspect-ratio:16/9;transform:translate(-50%,-50%);background:url(/assets/scenes/scene3.jpg) center/100% 100%;z-index:0;container-type:inline-size}
+.slab{position:absolute;left:0;top:0;width:100px;height:140px;transform-origin:0 0}
+.slab .c{width:100%;height:100%;border-radius:6px;overflow:visible;position:relative;box-shadow:0 3px 0 #2a2140,0 6px 0 #2a2140,0 9px 0 #3b3157,0 12px 14px #0008}
+.slab .c img{width:100%;height:100%;object-fit:cover;display:block;border-radius:6px}
+.pl{position:absolute;transform:translate(-50%,-3.2cqw);text-align:center;font-size:1.7cqw;font-weight:700;color:#fff;text-shadow:0 0 .4cqw #000,0 0 .9cqw #000,0 .1cqw .3cqw #000;white-space:nowrap}
+.av{width:6.4cqw;height:6.4cqw;border-radius:50%;overflow:hidden;border:.32cqw solid #7a6aa8;background:transparent;position:relative;margin:.3cqw auto .2cqw;box-shadow:0 0 .6cqw #000a}
+.pl.cur .av{border-color:#ffd166;box-shadow:0 0 1.3cqw #ffd166aa}
+.pl.cur .nm{color:#ffd166}
+.hand{position:relative;height:2.5cqw;width:12cqw;margin:.2cqw auto 0}
+#names{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+.av{cursor:default}
+body.avedit .av{cursor:grab;outline:2px dashed #ffd166;outline-offset:3px;touch-action:none;z-index:6}
+body.avedit .av:active,body.avedit .hand:active{cursor:grabbing}
+body.avedit .hand{cursor:grab;outline:2px dashed #7bdcff;outline-offset:4px;touch-action:none;z-index:6}
+#avout{height:120px}
+.tn{font-family:Georgia,'Times New Roman',serif;font-weight:700;fill:#4a4256;filter:drop-shadow(0 1px 0 rgba(255,255,255,.6));transition:opacity .6s}
+.tn.cur{fill:#8a5a00}
+.tn.dead{opacity:.4}
+.hand i{display:block;position:absolute;left:50%;bottom:0;height:2.2cqw;aspect-ratio:5/7;margin-left:-.79cqw;transform-origin:50% 190%;transform:rotate(var(--a));border-radius:3px;border:1px solid #000a;background:url(/assets/cards/back-mini.jpg) center/100% 100% #3b3157;box-shadow:0 0 3px #000a}
+.pl{transition:opacity .6s,filter .6s}
+.pl.dead{opacity:.4;filter:grayscale(.7) brightness(.75)}
+.av img{position:absolute;inset:0;width:100%;height:100%;display:block}
 .center{flex:1;display:flex;align-items:center;justify-content:center;gap:4vw}
 .pile{text-align:center;font-size:1.8vh;color:#b8a9e6}
 .pile .c{width:9vw;aspect-ratio:5/7;border-radius:10px;overflow:hidden;background:#3b3157;border:3px solid #7a6aa8;margin:0 auto .6vh}
@@ -32,10 +53,11 @@ textarea{width:100%;height:90px;margin-top:6px;background:#120f19;color:#bdb5d1;
 </head>
 <body>
 <div id="app">
-  <div class="row"><div class="pl">Agusia<br><span class="dim">6 kart</span></div><div class="pl cur">Mordeczka<br><span class="dim">5 kart</span></div><div class="pl">Gracz 3<br><span class="dim">7 kart</span></div></div>
-  <div class="center">
-    <div class="pile"><div class="c" id="deck"><img src="/assets/cards/back.jpg" alt=""></div>Talia</div>
-    <div class="pile"><div class="c"><img src="/assets/cards/skip.jpg" alt=""></div>Odrzucone</div>
+  <div id="stage">
+    <div class="slab" id="deckSlab"><div class="c" id="deck"><img src="/assets/cards/back.jpg" alt=""></div></div>
+    <div class="slab" id="discSlab"><div class="c"><img src="/assets/cards/skip.jpg" alt=""></div></div>
+    <svg id="names" viewBox="0 0 1344 756" preserveAspectRatio="none"></svg>
+    <div id="players"></div>
   </div>
   <div class="dim">Podgląd stołu: karta Lontu wysuwa się z talii (lewy stos), a cały obraz drży przy wybuchu.</div>
 </div>
@@ -51,6 +73,10 @@ textarea{width:100%;height:90px;margin-top:6px;background:#120f19;color:#bdb5d1;
     <option value="defuse">Zgaś po 4 sekundach</option>
     <option value="defuseLate">Zgaś w ostatniej sekundzie</option>
   </select>
+  <label>Kot gracza (GIF w scenie)</label>
+  <select id="cat"><option value="">Brak (sama bomba)</option><option value="czarny">Czarny</option><option value="szary">Szary</option><option value="niebieski">Niebieski</option><option value="rudy">Rudy</option><option value="sfinks">Sfinks</option></select>
+  <label>Tło sceny z kotem</label>
+  <select id="stage"><option value="rgb(11,61,30)">Ciemnozielone (test klatek kotów)</option><option value="rgb(27,21,48)">Ciemnofioletowe (domyślne)</option></select>
   <label>Imię gracza</label><input type="text" id="by" value="Mordeczka">
   <label>Długość lontu (ms) <span id="v_fuseMs"></span></label><input type="range" id="fuseMs" min="2000" max="15000" step="250">
   <label>Wstęp: karta z talii do bomby (ms) <span id="v_introMs"></span></label><input type="range" id="introMs" min="800" max="3000" step="100">
@@ -60,6 +86,12 @@ textarea{width:100%;height:90px;margin-top:6px;background:#120f19;color:#bdb5d1;
   <div style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13px"><input type="checkbox" id="chain" checked><label style="margin:0;color:#eee9f7">Przywołanie Wskrzeszenia startuje razem z zgaszeniem</label></div>
   <button class="alt" onclick="resetDefaults()">Przywróć domyślne</button>
   <button class="alt" onclick="exportSettings()">Pokaż ustawienia do skopiowania</button>
+  <div style="margin-top:14px;padding-top:10px;border-top:1px solid #3a3150">
+    <div style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="avedit"><label style="margin:0;color:#eee9f7">Ustawianie awatarów i kart: przeciągaj je myszką po scenie</label></div>
+    <button class="alt" onclick="showAvCfg()">Pokaż konfigurację awatarów i kart</button>
+    <button class="alt" onclick="resetAv()">Resetuj awatary i karty</button>
+    <textarea id="avout" readonly placeholder="Tu pojawi się pozycja każdego awatara. Skopiuj i wklej w czacie."></textarea>
+  </div>
   <textarea id="out" readonly placeholder="Tu pojawią się ustawienia. Skopiuj je i wklej w czacie."></textarea>
   <div class="dim" style="margin-top:8px">Bomba, lont, iskry, dym i wybuch to własny projekt. Karta Lontu: lokalnie z <code>assets/cards/explode.jpg</code>, publicznie placeholder.</div>
 </div>
@@ -68,19 +100,70 @@ textarea{width:100%;height:90px;margin-top:6px;background:#120f19;color:#bdb5d1;
 <script src="/fx-summon.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const KEYS = ['by', 'fuseMs', 'introMs', 'explodeMs', 'defuseMs', 'shake', 'auto', 'chain'];
+const KEYS = ['stage', 'cat', 'by', 'fuseMs', 'introMs', 'explodeMs', 'defuseMs', 'shake', 'auto', 'chain'];
 const NUM = {fuseMs: 0, introMs: 0, explodeMs: 0, defuseMs: 0, shake: 0};
-const DEFAULTS = {by: 'Mordeczka', fuseMs: 8000, introMs: 1300, explodeMs: 2800, defuseMs: 350, shake: 19, auto: 'none', chain: true};
+const DEFAULTS = {stage: 'rgb(27,21,48)', cat: 'czarny', by: 'Mordeczka', fuseMs: 8000, introMs: 1300, explodeMs: 2800, defuseMs: 350, shake: 19, auto: 'none', chain: true};
 let ctl = null, autoTimer = null;
-function load() { let s = {}; try { s = JSON.parse(localStorage.getItem('fx_bomb3') || '{}'); } catch (e) {} return Object.assign({}, DEFAULTS, s); }
+function load() { let s = {}; try { s = JSON.parse(localStorage.getItem('fx_bomb4') || '{}'); } catch (e) {} return Object.assign({}, DEFAULTS, s); }
 function read() { const o = {}; KEYS.forEach(k => { const e = $(k); o[k] = e.type === 'checkbox' ? e.checked : (k in NUM) ? parseFloat(e.value) : e.value; }); return o; }
 function show() { Object.keys(NUM).forEach(k => { $('v_' + k).textContent = parseFloat($(k).value).toFixed(NUM[k]); }); }
 function apply(o) { KEYS.forEach(k => { const e = $(k); if (e.type === 'checkbox') e.checked = !!o[k]; else e.value = o[k]; }); show(); }
-function save() { localStorage.setItem('fx_bomb3', JSON.stringify(read())); }
+function save() { localStorage.setItem('fx_bomb4', JSON.stringify(read())); }
+// polozenie talii i stosu odrzuconych na plytach nagrobkow ze sceny (prostokaty kart na grobach w pikselach obrazu 1344x756: LG, PG, PD, LD (srodek grobow, +15% wzgledem poprzedniej wersji))
+const SLABS = {deckSlab: [[423, 249], [600, 249], [600, 496], [423, 496]], discSlab: [[746.4, 249], [923.6, 249], [923.6, 496], [746.4, 496]]};
+function homography(src, dst) {   // 4 punkty -> macierz 3x3 (a..h)
+  const A = [], B = [];
+  for (let i = 0; i < 4; i++) { const [x, y] = src[i], [u, v] = dst[i];
+    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); B.push(u); A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); B.push(v); }
+  for (let c = 0; c < 8; c++) { let p = c; for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    [A[c], A[p]] = [A[p], A[c]]; [B[c], B[p]] = [B[p], B[c]];
+    for (let r = 0; r < 8; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let k = c; k < 8; k++) A[r][k] -= f * A[c][k]; B[r] -= f * B[c]; } }
+  return B.map((b, i) => b / A[i][i]);
+}
+function layoutSlabs() {
+  const st = $('stage').getBoundingClientRect(), k = st.width / 1344;
+  Object.keys(SLABS).forEach(id => {
+    const el = $(id), W = el.offsetWidth, H = el.offsetHeight, q = SLABS[id];
+    const cx = q.reduce((s, p) => s + p[0], 0) / 4, cy = q.reduce((s, p) => s + p[1], 0) / 4, sh = 1;
+    const dst = q.map(p => [(cx + (p[0] - cx) * sh) * k, (cy + (p[1] - cy) * sh) * k]);
+    const m = homography([[0, 0], [W, 0], [W, H], [0, H]], dst);
+    el.style.transform = `matrix3d(${m[0]},${m[3]},0,${m[6]},${m[1]},${m[4]},0,${m[7]},0,0,1,0,${m[2]},${m[5]},0,1)`;
+  });
+}
+addEventListener('resize', layoutSlabs);
+const CATS = '/assets/fx/cats';
+// przesuniecia awatarow (px obrazu sceny 1344x756) wzgledem domyslnych pozycji; karty zostaja
+const AV_DEF = [[-0.9, -6.1], [-2.7, -16], [-0.9, -14.2], [-0.9, -13.3]];   // zatwierdzone ustawienie awatarow
+const HAND_DEF = [[-2.7, -44.6], [-6.4, -54.6], [-3.6, -55.5], [-5.5, -54.6]];   // zatwierdzone ustawienie kart
+let AVOFF = AV_DEF.map(a => a.slice()), HANDOFF = HAND_DEF.map(a => a.slice()), LASTP = [], avDrag = null;
+try { const s = JSON.parse(localStorage.getItem('fx_bomb_av2') || 'null'); if (Array.isArray(s) && s.length === 4) AVOFF = s; } catch (e) {}
+try { const s = JSON.parse(localStorage.getItem('fx_bomb_hand') || 'null'); if (Array.isArray(s) && s.length === 4) HANDOFF = s; } catch (e) {}
+const handTf = (i, rot) => `translate(${(HANDOFF[i][0] / 13.44).toFixed(3)}cqw,${(HANDOFF[i][1] / 13.44).toFixed(3)}cqw) rotate(${rot}deg)`;
+const avTf = i => `translate(${(AVOFF[i][0] / 13.44).toFixed(3)}cqw,${(AVOFF[i][1] / 13.44).toFixed(3)}cqw)`;
+function avCfg() {
+  const sr = $('stage').getBoundingClientRect(), k = sr.width / 1344, hs = Array.from(document.querySelectorAll('#players .hand')), r1 = v => +v.toFixed(1);
+  return JSON.stringify({jednostki: 'px obrazu sceny 1344x756', avatary: LASTP.map((p, i) => ({gracz: p[0], x: r1(p[3] + AVOFF[i][0]), y: r1(p[4] + AVOFF[i][1]), przesuniecieX: r1(AVOFF[i][0]), przesuniecieY: r1(AVOFF[i][1])})),
+    karty: LASTP.map((p, i) => { const r = hs[i] && hs[i].getBoundingClientRect(); return {gracz: p[0], srodekX: r ? r1((r.left + r.width / 2 - sr.left) / k) : null, srodekY: r ? r1((r.top + r.height / 2 - sr.top) / k) : null, przesuniecieX: r1(HANDOFF[i][0]), przesuniecieY: r1(HANDOFF[i][1])}; })}, null, 2);
+}
+function showAvCfg() { $('avout').value = avCfg(); $('avout').select(); }
+function resetAv() { AVOFF = AV_DEF.map(a => a.slice()); HANDOFF = HAND_DEF.map(a => a.slice()); localStorage.removeItem('fx_bomb_av2'); localStorage.removeItem('fx_bomb_hand'); renderPlayers(); showAvCfg(); }
+function renderPlayers() {
+  const mine = $('cat').value || 'czarny';
+  // cztery nagrobki ze sceny (px obrazu 1344x756): imie, kot, liczba kart, srodek napisu x/y, nachylenie plyty (stopnie), aktywny
+  // nachylenia zmierzone na krawedziach plyt. Awatar (srodek y w p[4]) siedzi na plycie nagrobka, wachlarz kart pod nim
+  const P = [['Damian', 'niebieski', 6, 338, 128, -4.8, ''], ['Aga', 'sfinks', 4, 558, 124, -1.5, ''], ['Agusia', 'szary', 7, 785, 123, 1, ''], [$('by').value || 'Mordeczka', mine, 5, 1006, 132, 5.5, 'cur']];
+  LASTP = P; const GAP = 0, rad = d => d * Math.PI / 180;
+  $('names').innerHTML = '';   // napisy z imionami wylaczone (zostaly tylko awatary)
+  const unusedNames = () => P.map((p, i) => { const fs = Math.min(19, 104 / (p[0].length * 0.62));
+    return `<g transform="translate(${p[3]} ${p[4]}) rotate(${p[5]})"><path id="arc${i}" d="M-56 0 Q0 -13 56 0" fill="none"/><text class="tn ${p[6]}" id="tn${i}" font-size="${fs.toFixed(1)}"><textPath href="#arc${i}" startOffset="50%" text-anchor="middle">${p[0]}</textPath></text></g>`; }).join('');
+  $('players').innerHTML = P.map((p, i) => { const ax = p[3] - GAP * Math.sin(rad(p[5])), ay = p[4] + GAP * Math.cos(rad(p[5]));
+    return `<div class="pl ${p[6]}" style="left:${(ax / 13.44).toFixed(2)}%;top:${(ay / 7.56).toFixed(2)}%"><div class="av" ${i === 3 ? 'id="av1"' : ''} style="transform:${avTf(i)}"><img ${i === 3 ? 'id="av1img"' : ''} src="${CATS}/${p[1]}/avatar-idle.webp" alt=""></div><div class="hand" title="${p[2]} kart" style="transform:${handTf(i, p[5])}">${Array.from({length: p[2]}, (_, j) => `<i style="--a:${((j - (p[2] - 1) / 2) * (p[2] > 1 ? Math.min(11, 56 / (p[2] - 1)) : 0)).toFixed(1)}deg"></i>`).join('')}</div></div>`; }).join('');
+}
 function drawBomb() {
-  const o = read(); save(); clearTimeout(autoTimer);
-  ctl = FX.bomb.start({by: o.by, introMs: o.introMs, fuseMs: o.fuseMs, explodeMs: o.explodeMs, defuseMs: o.defuseMs, shake: o.shake,
-                       deckEl: $('deck'), shakeTarget: $('app'), onDefuse: summonNow});
+  const o = read(); save(); clearTimeout(autoTimer); renderPlayers();
+  ctl = FX.bomb.start({cat: o.cat || null, stageColor: o.stage, stageOpacity: 0.7, by: o.by, introMs: o.introMs, fuseMs: o.fuseMs, explodeMs: o.explodeMs, defuseMs: o.defuseMs, shake: o.shake,
+                       deckEl: $('deck'), shakeTarget: $('app'), onDefuse: summonNow,
+                       avatarEl: o.cat ? $('av1') : null, onBurnt: () => { $('av1img').src = `${CATS}/${o.cat}/avatar-burnt.webp`; $('av1').parentNode.classList.add('dead'); }});
   if (o.auto === 'defuse') autoTimer = setTimeout(doDefuse, 4000);
   if (o.auto === 'defuseLate') autoTimer = setTimeout(doDefuse, o.introMs + o.fuseMs - 1000);
 }
@@ -94,10 +177,21 @@ function doExplode() { if (ctl) ctl.explode(); }
 function doCancel() { clearTimeout(autoTimer); FX.bombStop(); }
 function resetDefaults() { apply(DEFAULTS); save(); }
 function exportSettings() { $('out').value = JSON.stringify(read(), null, 2); $('out').select(); }
-KEYS.forEach(k => $(k).addEventListener('input', () => { show(); save(); }));
+KEYS.forEach(k => $(k).addEventListener('input', () => { show(); save(); if (k === 'cat') FX.bomb.preload({cat: $('cat').value || null}); if (k === 'cat' || k === 'by') renderPlayers(); }));
 document.addEventListener('keydown', e => { if (e.code === 'Space' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'SELECT') { e.preventDefault(); drawBomb(); } });
-apply(load());
-FX.bomb.preload(); FX.summonPreload();
+apply(load()); renderPlayers(); layoutSlabs();
+$('avedit').addEventListener('change', () => document.body.classList.toggle('avedit', $('avedit').checked));
+$('players').addEventListener('pointerdown', e => {
+  if (!document.body.classList.contains('avedit')) return; const el = e.target.closest('.av, .hand'); if (!el) return;
+  const kind = el.classList.contains('av') ? 'av' : 'hand', i = Array.from(document.querySelectorAll('#players .' + kind)).indexOf(el), arr = kind === 'av' ? AVOFF : HANDOFF;
+  avDrag = {i, el, kind, arr, x: e.clientX, y: e.clientY, ox: arr[i][0], oy: arr[i][1]}; el.setPointerCapture(e.pointerId); e.preventDefault();
+});
+addEventListener('pointermove', e => {
+  if (!avDrag) return; const k = $('stage').getBoundingClientRect().width / 1344, d = avDrag;
+  d.arr[d.i] = [d.ox + (e.clientX - d.x) / k, d.oy + (e.clientY - d.y) / k]; d.el.style.transform = d.kind === 'av' ? avTf(d.i) : handTf(d.i, LASTP[d.i][5]);
+});
+addEventListener('pointerup', () => { if (!avDrag) return; avDrag = null; localStorage.setItem('fx_bomb_av2', JSON.stringify(AVOFF)); localStorage.setItem('fx_bomb_hand', JSON.stringify(HANDOFF)); showAvCfg(); });
+FX.bomb.preload({cat: read().cat || null}); FX.summonPreload();
 </script>
 </body>
 </html>

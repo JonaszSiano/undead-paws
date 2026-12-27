@@ -10,7 +10,7 @@
 (function (g) {
   const FX = g.FX = g.FX || {};
   const DEF = {cardsEach: 8, order: 'round', stepMs: 110, flightMs: 520, arc: 70, spin: 14, backUrl: '/assets/cards/back.jpg',
-               deckEl: null, targets: [], count: 0, getTarget: null, firstCard: null, pauseMs: 500, firstFlightMs: 1600, restHeightPx: 0,
+               deckEl: null, targets: [], count: 0, getTarget: null, firstCard: null, pauseMs: 500, firstFlightMs: 1600, restHeightPx: 0, liftPx: 0,
                onLaunch: null, onLand: null, onRestStart: null};
   let current = null;
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -74,11 +74,15 @@
             {transform: T(tx, ty, 0, scale, 180)}
           ], {duration: flight, easing: 'cubic-bezier(.4,.1,.3,1)', fill: 'forwards'});
         } else {
-          el.animate([
-            {transform: T(sx, sy, r0, 1, 0)},
-            {transform: T((sx + tx) / 2, (sy + ty) / 2 - o.arc, (r0 + r1) / 2, ((1 + scale) / 2 + 0.12).toFixed(3), 0), offset: 0.5},
-            {transform: T(tx, ty, r1, scale.toFixed(3), 0)}
-          ], {duration: flight, easing: 'cubic-bezier(.35,.1,.3,1)', fill: 'forwards'});
+          const kf = [{transform: T(sx, sy, r0, 1, 0), offset: 0}];
+          if (o.liftPx > 0) {                                                                      // wierzchnia karta zsuwa sie ze stosu w strone celu
+            const dd = Math.hypot(tx - sx, ty - sy) || 1, ux = (tx - sx) / dd, uy = (ty - sy) / dd;
+            kf.push({transform: T(sx + ux * o.liftPx * 0.6, sy + uy * o.liftPx * 0.6, r0 * 0.5, 1, 0), offset: 0.14, easing: 'ease-out'},
+                    {transform: T(sx + ux * o.liftPx, sy + uy * o.liftPx - h * 0.03, r0, 1.05, 0), offset: 0.26});
+          }
+          kf.push({transform: T((sx + tx) / 2, (sy + ty) / 2 - o.arc, (r0 + r1) / 2, ((1 + scale) / 2 + 0.12).toFixed(3), 0), offset: o.liftPx > 0 ? 0.55 : 0.5},
+                  {transform: T(tx, ty, r1, scale.toFixed(3), 0), offset: 1});
+          el.animate(kf, {duration: flight, easing: 'cubic-bezier(.35,.1,.3,1)', fill: 'forwards'});
         }
       } catch (e) {}
       if (typeof o.onLaunch === 'function') { try { o.onLaunch(k, total, i); } catch (e) {} }
