@@ -75,11 +75,7 @@
           ], {duration: flight, easing: 'cubic-bezier(.4,.1,.3,1)', fill: 'forwards'});
         } else {
           const kf = [{transform: T(sx, sy, r0, 1, 0), offset: 0}];
-          if (o.liftPx > 0) {                                                                      // wierzchnia karta zsuwa sie ze stosu w strone celu
-            const dd = Math.hypot(tx - sx, ty - sy) || 1, ux = (tx - sx) / dd, uy = (ty - sy) / dd;
-            kf.push({transform: T(sx + ux * o.liftPx * 0.6, sy + uy * o.liftPx * 0.6, r0 * 0.5, 1, 0), offset: 0.14, easing: 'ease-out'},
-                    {transform: T(sx + ux * o.liftPx, sy + uy * o.liftPx - h * 0.03, r0, 1.05, 0), offset: 0.26});
-          }
+          if (o.liftPx > 0) kf.push({transform: T(sx, sy - o.liftPx, r0, 1.06, 0), offset: 0.13, easing: 'ease-out'});   // karta wyskakuje znad stosu
           kf.push({transform: T((sx + tx) / 2, (sy + ty) / 2 - o.arc, (r0 + r1) / 2, ((1 + scale) / 2 + 0.12).toFixed(3), 0), offset: o.liftPx > 0 ? 0.55 : 0.5},
                   {transform: T(tx, ty, r1, scale.toFixed(3), 0), offset: 1});
           el.animate(kf, {duration: flight, easing: 'cubic-bezier(.35,.1,.3,1)', fill: 'forwards'});
