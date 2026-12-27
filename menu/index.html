@@ -69,7 +69,9 @@ function act(){const id=items[i].dataset.id;
   if(ps.length<2){beep(200);say('Potrzeba co najmniej 2 graczy: zeskanuj QR albo dodaj AI.');return}
   const nr=ps.filter(p=>!p.ready);
   if(nr.length){beep(200);say('Nie są gotowi: '+nr.map(p=>p.name).join(', ')+'.');return}
-  beep(880);say('Start gry...');setTimeout(()=>{location.href='/fx-full.html?lobby=1'},400)}
+  beep(880);say('Start gry...');
+  fetch('/api/host/begin',{method:'POST'}).catch(()=>{});
+  setTimeout(()=>{location.href='/fx-full.html?lobby=1'},400)}
  else if(id=='addai')bot('add');
  else if(id=='rmai')bot('remove');
  else if(id=='settings'){beep(880);say('Ustawienia - wkrótce')}
@@ -88,8 +90,23 @@ let lobbyP={};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function players(){return Object.keys(lobbyP).filter(s=>lobbyP[s]).map(s=>lobbyP[s])}
 function drawRoster(){const ps=players();
- document.getElementById('roster').innerHTML=ps.length?ps.map(p=>'<div class="rrow"><span class="sq'+(p.ready?' on':'')+'"></span>'+(p.cat?'<img src="/assets/fx/cats/'+esc(p.cat)+'/icon.png" alt="">':'')+'<span>'+esc(p.name)+(p.bot?' <span class="ai">AI</span>':'')+'</span></div>').join(''):'<div id="rhint">zeskanuj kod QR telefonem</div>';
- render()}
+ document.getElementById('roster').innerHTML=ps.length?ps.map(p=>'<div class="rrow"><span class="sq'+(p.ready?' on':'')+'"></span>'+(p.cat?'<img class="blink" data-cat="'+esc(p.cat)+'" src="/assets/fx/cats/'+esc(p.cat)+'/icon.png" alt="">':'')+'<span>'+esc(p.name)+(p.bot?' <span class="ai">AI</span>':'')+'</span></div>').join(''):'<div id="rhint">zeskanuj kod QR telefonem</div>';
+ render();blinkScan()}
+// ---------- mruganie: losowo, rzadko, niezsynchronizowane ----------
+const blinkTimers=new WeakMap();
+function blinkOne(img){
+ clearTimeout(blinkTimers.get(img));
+ const cat=img.dataset.cat,base='/assets/fx/cats/'+cat+'/icon.png',closed='/assets/fx/cats/'+cat+'/icon-closed.png';
+ const wait=2500+Math.random()*4500;
+ const t=setTimeout(()=>{
+  if(!img.isConnected)return;
+  img.src=closed;
+  setTimeout(()=>{if(img.isConnected)img.src=base},110+Math.random()*60);
+  blinkOne(img);
+ },wait);
+ blinkTimers.set(img,t);
+}
+function blinkScan(){document.querySelectorAll('img.blink[data-cat]').forEach(img=>{if(!blinkTimers.has(img))blinkOne(img)})}
 document.getElementById('qr').src='/qr?t='+Date.now();
 const lobbyEs=new EventSource('/lobby-events');
 lobbyEs.addEventListener('presence',e=>{lobbyP=JSON.parse(e.data);drawRoster()});

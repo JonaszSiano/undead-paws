@@ -7,10 +7,11 @@
 (function (g) {
   const FX = g.FX = g.FX || {};
   const NS = 'http://www.w3.org/2000/svg';
-  const DEF = {by: 'Gracz', introMs: 1300, fuseMs: 8000, remainMs: null, explodeMs: 2800, defuseMs: 350, shake: 19,
+  const DEF = {by: 'Gracz', introMs: 1300, fuseMs: 4000, remainMs: null, explodeMs: 2800, defuseMs: 350, shake: 19,
                cardImg: '/assets/cards/explode.jpg', backImg: '/assets/cards/back.jpg', deckEl: null, shakeTarget: null,
-               cat: null, catBase: '/assets/fx/cats', catBoomMs: 5700, stageColor: 'rgb(27,21,48)', stageOpacity: 0.7, avatarEl: null, onTake: null, onBurnt: null, onBack: null};
-  const blobs = {};   // cache GIF-a wybuchu (kazde odtworzenie dostaje nowy blob URL, wiec animacja zawsze startuje od klatki 0)
+               cat: null, catBase: '/assets/fx/cats', catBoomMs: 5700, stageColor: 'rgb(27,21,48)', stageOpacity: 0.7, avatarEl: null, hideEls: [], onTake: null, onBurnt: null, onBack: null};
+  const keep = [];   // trzymane obrazy (zeby przegladarka nie wyrzucila zdekodowanych klatek)
+const blobs = {};   // cache GIF-a wybuchu (kazde odtworzenie dostaje nowy blob URL, wiec animacja zawsze startuje od klatki 0)
   const getBlob = url => blobs[url] || (blobs[url] = fetch(url).then(r => r.blob()).catch(() => null));
   let current = null, uidN = 0;
 
@@ -43,7 +44,7 @@
   function preload(o) {
     const opt = Object.assign({}, DEF, o || {});
     const a = new Image(); a.src = opt.cardImg; const b = new Image(); b.src = opt.backImg;
-    if (opt.cat) { ['idle.gif', 'scared.gif', 'burnt-idle.gif'].forEach(n => { const i = new Image(); i.src = `${opt.catBase}/${opt.cat}/${n}`; });  }
+    if (opt.cat) { ['idle.gif', 'scared.gif', 'burnt-idle.gif', 'avatar-burnt.webp', 'avatar-idle.webp'].forEach(n => { const i = new Image(); i.src = `${opt.catBase}/${opt.cat}/${n}`; keep.push(i); if (i.decode) i.decode().catch(() => {}); });  }
   }
 
   function start(opts) {
@@ -76,7 +77,7 @@
       catEl = mk('div', `position:absolute;left:${catCx - cs / 2}px;top:${VH * 0.5 - cs / 2}px;width:${cs}px;height:${cs}px;opacity:0`, layer);
       catImg = mk('img', 'position:absolute;inset:0;width:100%;height:100%;display:block', catEl); catImg.alt = ''; catImg.src = catUrl('idle');
       layer.insertBefore(catEl, red);
-      charredImg = new Image(); charredImg.alt = ''; charredImg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block'; charredImg.src = catUrl('burnt-idle'); if (charredImg.decode) charredImg.decode().catch(() => {});
+      charredImg = new Image(); charredImg.alt = ''; charredImg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block'; charredImg.src = catUrl('burnt-idle'); if (charredImg.decode) charredImg.decode().catch(() => {}); const scaredPre = new Image(); scaredPre.src = catUrl('scared'); keep.push(scaredPre); if (scaredPre.decode) scaredPre.decode().catch(() => {});
       const av0 = o.avatarEl && o.avatarEl.getBoundingClientRect();
       if (av0 && av0.width > 0) {                              // kot znika z awatara i przenosi sie na ekran
         const f = avXf(av0); catEl.style.transformOrigin = '0 0';
@@ -118,7 +119,7 @@
     const smokeSpr = sprite([[0, 'rgba(40,34,52,1)'], [1, 'rgba(40,34,52,0)']]);
     const wispSpr = sprite([[0, 'rgba(170,166,180,1)'], [0.5, 'rgba(140,136,152,.55)'], [1, 'rgba(120,116,134,0)']]);
     const wisps = []; let wispOn = false, wispAcc = 0, wispAt = 0;   // dym unoszacy sie ze spopielonego kota
-    const sparks = [], steam = [], fire = [], debris = [], embers = [], smoke = [];
+    const sparks = [], steam = [], fire = [], debris = [], embers = [], smoke = [], rings = [];
     let burning = false, fuseStart = 0, vis = L, endAuto = 0, flameScale = 1, flameOutAt = 0, last = performance.now();
 
     function drawFlame(x, y, k, now, sc) {
@@ -183,6 +184,11 @@
       for (let i = debris.length - 1; i >= 0; i--) { const d = debris[i]; d.life += dt; if (d.life > d.max) { debris.splice(i, 1); continue; }
         d.x += d.vx * dt; d.y += d.vy * dt; d.vy += 1500 * dt; d.rot += d.vr * dt;
         ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot); ctx.globalAlpha = Math.min(1, (d.max - d.life) * 2); ctx.fillStyle = d.c; ctx.fillRect(-d.w / 2, -d.h / 2, d.w, d.h); ctx.restore(); }
+      for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.life += dt; if (r.life > r.max) { rings.splice(i, 1); continue; }
+        const t = Math.max(0, r.life / r.max), sc = 0.2 + t * 10.8, rad = r.size / 2 * sc, lw = Math.max(1, r.lw * (1 - t * 0.3)), al = 0.95 * (1 - t);
+        if (al <= 0.01 || rad <= 0.5) continue;
+        ctx.save(); ctx.globalAlpha = al; ctx.shadowColor = r.color; ctx.shadowBlur = 22 * sc; ctx.strokeStyle = r.color; ctx.lineWidth = lw;
+        ctx.beginPath(); ctx.arc(r.x, r.y, rad, 0, 6.3); ctx.stroke(); ctx.restore(); }
     }
     raf = requestAnimationFrame(frame);
 
@@ -208,8 +214,9 @@
     const target = o.shakeTarget || document.body;
     const shakeFrames = (n, amp) => Array.from({length: n}, (_, i) => { const a = amp * (1 - i / n); return {transform: `translate(${rnd(-a, a).toFixed(1)}px,${rnd(-a, a).toFixed(1)}px)`}; }).concat([{transform: 'none'}]);
     const ring = (x, y, color, delay, dur, size) => {
-      const r = mk('div', `position:absolute;left:${x}px;top:${y}px;width:${size}px;height:${size}px;margin:${-size / 2}px 0 0 ${-size / 2}px;border-radius:50%;border:${Math.max(3, size / 14)}px solid ${color};opacity:0;box-shadow:0 0 30px ${color}`, layer);
-      A(r, [{transform: 'scale(.2)', opacity: .95}, {transform: 'scale(11)', opacity: 0}], {duration: dur, delay, easing: 'ease-out'});
+      const lw = Math.max(3, size / 14);
+      const push = () => rings.push({x, y, color, size, lw, life: 0, max: dur / 1000});
+      if (delay > 0) at(delay, push); else push();
     };
     const banner = text => {
       const b = mk('div', 'position:absolute;left:0;right:0;top:15%;text-align:center;opacity:0', layer);
@@ -219,6 +226,7 @@
     function finish(done) {
       if (stopped) return; stopped = true; cancelAnimationFrame(raf); timers.forEach(clearTimeout);
       anims.forEach(a => { try { a.cancel(); } catch (e) {} });
+      (o.hideEls || []).forEach(e => { if (e && e.dataset.bombHid !== undefined) { e.style.visibility = e.dataset.bombHid === '-' ? '' : e.dataset.bombHid; delete e.dataset.bombHid; } });
       layer.remove(); if (current === api) current = null; state = 'done'; resolveFn(!!done);
     }
     const fadeOutAndFinish = ms => { A(layer, [{opacity: 1}, {opacity: 0}], {duration: 350, easing: 'ease-in'}); at(ms, () => finish(true)); };
@@ -269,6 +277,7 @@
       outcome = 'exploded';
       if (state === 'intro') { pendingEnd = 'explode'; return; }
       state = 'exploding'; burning = false;
+      (o.hideEls || []).forEach(e => { if (e) { e.dataset.bombHid = e.style.visibility || '-'; e.style.visibility = 'hidden'; } });   // ciezkie warstwy sceny (reflektor, tabliczki 3D) chowamy na czas wybuchu
       const br = svg.getBoundingClientRect(), cx = br.left + br.width / 2, cy = br.top + br.height * 0.62, k = br.width / 400, E = catMode ? Math.max(o.explodeMs, o.catBoomMs) : o.explodeMs;
       const big = catMode ? 2.4 : 1;   // z kotem wybuch zalewa caly ekran
       const flash = mk('div', `position:absolute;inset:0;background:${catMode ? '#fff6d7' : `radial-gradient(circle at ${cx}px ${cy}px,#fff 0%,#ffd27a 22%,rgba(255,120,20,.72) 52%,rgba(255,60,0,0) 80%)`};opacity:0`, layer);
@@ -301,7 +310,7 @@
           Array.from(layer.children).forEach(c => { if (c !== catEl) A(c, [{opacity: 0}], {duration: 450, easing: 'ease-in'}); });
           if (av && av.width > 0) {
             const cr = catEl.getBoundingClientRect(), D = av.width, sz = 1.5 * D, dx = av.left - 0.1975 * D - cr.left, dy = av.top - 0.07 * D - cr.top;   // okno awatara: x0 .1317, y0 .0467, szer. 2/3 obrazu kota
-            catEl.style.transformOrigin = '0 0';
+            catEl.style.transformOrigin = '0 0'; catEl.style.willChange = 'transform, clip-path';
             A(catEl, [{transform: 'none', clipPath: 'circle(75% at 50% 50%)'}, {transform: `translate(${dx}px,${dy}px) scale(${sz / cr.width})`, clipPath: 'circle(33.33% at 46.5% 38%)'}], {duration: FLY - 50, easing: 'cubic-bezier(.5,0,.2,1)'});
           } else A(catEl, [{opacity: 0}], {duration: FLY - 50});
         });

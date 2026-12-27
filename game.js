@@ -33,7 +33,7 @@ const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.f
 
 function createGame(entries, onChange, opts) {
   // czasy sceny z Lontem (ms); testy podają krótsze
-  const K = Object.assign({introMs: 1300, fuseWithMs: 8000, fuseWithoutMs: 4500, explodeMs: 2800, defuseMs: 350, openingMs: null, dealStepMs: 110, dealFlightMs: 520, firstFlightMs: 1600, dealPauseMs: 500}, opts || {});
+  const K = Object.assign({introMs: 1300, fuseWithMs: 4000, fuseWithoutMs: 4000, explodeMs: 2800, defuseMs: 350, openingMs: null, dealStepMs: 110, dealFlightMs: 520, firstFlightMs: 1600, dealPauseMs: 500}, opts || {});
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   let uid = 0;
   const mk = t => ({id: ++uid, t});

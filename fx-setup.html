@@ -164,7 +164,7 @@ textarea{width:100%;height:150px;margin-top:6px;background:#120f19;color:#bdb5d1
 <script src="/fx-nope.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const CATS = '/assets/fx/cats', SW = 1344, SH = 756, KEY = 'fx_setup1';
+const CATS = '/assets/fx/cats', SW = 1344, SH = 756, KEY = 'fx_setup2';
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 // ---------- scena: talia i odrzucone na grobach ----------
@@ -346,7 +346,7 @@ function zapBolt() {
 
 // ---------- ustawienia Lontu ----------
 const KEYS = ['fuseMs', 'introMs', 'catBoomMs', 'defuseMs', 'shake', 'stageOp', 'deckN', 'auto'];
-const DEFAULTS = {fuseMs: 8000, introMs: 1300, catBoomMs: 5700, defuseMs: 350, shake: 19, stageOp: 70, deckN: 24, auto: 'none'};
+const DEFAULTS = {fuseMs: 4000, introMs: 1300, catBoomMs: 5700, defuseMs: 350, shake: 19, stageOp: 70, deckN: 24, auto: 'none'};
 function load() { let s = {}; try { s = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {} return Object.assign({}, DEFAULTS, s); }
 function read() { const o = {}; KEYS.forEach(k => { const e = $(k); o[k] = e.tagName === 'SELECT' ? e.value : parseFloat(e.value); }); return o; }
 function show() { KEYS.forEach(k => { const v = $('v_' + k); if (v) v.textContent = parseFloat($(k).value); }); }
@@ -363,7 +363,7 @@ function drawBomb() {
   if (bombLive() || busy) return; let i = +$('who').value;
   if (P[i].dead) { const nxt = [1, 2, 3].map(k => (i + k) % P.length).find(j => !P[j].dead); if (nxt == null) { say('Nikt nie żyje.'); return; } i = nxt; $('who').value = i; }   // martwy nie dobiera: bierze nastepny zywy
   const o = read(); bombIdx = i; clearTimeout(autoTimer); say(P[i].n + ' dobiera Lont…');
-  ctl = FX.bomb.start({cat: P[i].cat, by: P[i].n, introMs: o.introMs, fuseMs: o.fuseMs, defuseMs: o.defuseMs, catBoomMs: o.catBoomMs, shake: o.shake, stageOpacity: o.stageOp / 100,
+  ctl = FX.bomb.start({hideEls: [$('spot')], cat: P[i].cat, by: P[i].n, introMs: o.introMs, fuseMs: o.fuseMs, defuseMs: o.defuseMs, catBoomMs: o.catBoomMs, shake: o.shake, stageOpacity: o.stageOp / 100,
     deckEl: $('deckCard'), shakeTarget: $('app'), avatarEl: $('av' + i),
     onTake: () => { avImg(i).style.visibility = 'hidden'; },
     onBurnt: () => setDead(i),

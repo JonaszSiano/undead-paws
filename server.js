@@ -11,7 +11,9 @@ const ROOT = __dirname;
 const MIME = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.jpg':'image/jpeg','.gif':'image/gif','.svg':'image/svg+xml','.webm':'video/webm','.png':'image/png','.webp':'image/webp','.ttf':'font/ttf','.mp3':'audio/mpeg','.css':'text/css','.json':'application/json'};
 
 const SLOTS = ['a', 'b', 'c', 'd', 'e'];                                  // do 5 graczy
-const CATS = ['czarny', 'niebieski', 'sfinks', 'szary'];                  // koty do wyboru (po jednym na gracza)
+const CATS = ['czarny', 'niebieski', 'rudy', 'sfinks', 'szary'];          // koty do wyboru (po jednym na gracza)
+const MAX_PLAYERS = 4;                                                    // stol ma 4 miejsca
+let begun = false, dealt = false;                                        // faza: gra wystartowala z menu / karty rozdane na ekranie
 const mapSlots = f => Object.fromEntries(SLOTS.map(s => [s, f(s)]));
 const lobby = mapSlots(() => null);                // {token, name, ready, cat, bot}
 const phones = mapSlots(() => new Set());          // strumienie SSE graczy
@@ -46,6 +48,8 @@ function offlineCheck(s, ms = 30000) {                 // kto jest offline, ten 
 }
 const slotOf = token => SLOTS.find(s => lobby[s] && lobby[s].token === token);
 const gameRunning = () => game && !game.state.over;
+const pushPhones = (ev, data) => SLOTS.forEach(s => phones[s].forEach(r => sse(r, ev, data)));
+const playerCount = () => SLOTS.filter(x => lobby[x]).length;
 
 function broadcast() {                               // wyślij aktualny stan gry wszystkim
   if (!game) return;
@@ -81,7 +85,7 @@ function handleAct(s, b) {
   }
   if (b.type === 'endgame') {
     if (game) game.destroy();
-    game = null;
+    game = null; begun = false; dealt = false;
     SLOTS.forEach(x => { if (lobby[x]) lobby[x].ready = false; phones[x].forEach(r => sse(r, 'ended', {})); });
     watchers.forEach(r => sse(r, 'ended', {}));
     pushPresence();
@@ -137,6 +141,7 @@ const server = http.createServer(async (req, res) => {
       if (!s) {
         if (gameRunning()) return json(res, 409, {error: 'Gra już trwa. Poczekaj na następną partię.'});
         s = SLOTS.find(x => !lobby[x]);
+        if (playerCount() >= MAX_PLAYERS) s = null;
       }
       if (!s) return json(res, 409, {error: 'Stół jest pełny.'});
       const reqCat = String(b.cat || '').trim();
@@ -177,6 +182,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, {'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive'});
     phones[s].add(res);
     sse(res, 'hello', {slot: s, name: lobby[s].name, ready: lobby[s].ready});
+    sse(res, 'phase', {begun, dealt});
     if (game) sse(res, 'view', game.viewFor(s)); else if (views[s]) sse(res, 'view', views[s]);
     pushPresence();
     console.log(`[+] ${lobby[s].name} (${s.toUpperCase()}) online`);
@@ -192,13 +198,29 @@ const server = http.createServer(async (req, res) => {
       return json(res, r.ok ? 200 : 400, r);
     } catch (e) { return json(res, 400, {ok: false, error: 'bad'}); }
   }
+  if (u.pathname === '/api/host/begin' && req.method === 'POST') {    // menu: Play -> startuje gre dla graczy z lobby
+    if (gameRunning() && begun) return json(res, 200, {ok: true, again: true});
+    const entries = SLOTS.filter(x => lobby[x]).map(x => ({slot: x, name: lobby[x].name, ready: lobby[x].ready}));
+    if (entries.length < 2) return json(res, 409, {error: 'Potrzeba co najmniej 2 graczy.'});
+    const nr = entries.filter(e => !e.ready);
+    if (nr.length) return json(res, 409, {error: 'Nie są gotowi: ' + nr.map(e => e.name).join(', ') + '.'});
+    if (game) game.destroy();
+    game = createGame(entries, broadcast); begun = true; dealt = false;
+    console.log('[begin] ' + entries.map(e => e.name).join(', '));
+    pushPhones('begin', {}); broadcast();
+    return json(res, 200, {ok: true});
+  }
+  if (u.pathname === '/api/host/dealt' && req.method === 'POST') {    // stol: karty rozdane, telefony moga pokazac rece
+    if (begun) { dealt = true; pushPhones('dealt', {}); }
+    return json(res, 200, {ok: true});
+  }
   if (u.pathname === '/api/host/bot' && req.method === 'POST') {     // AI do lobby (na razie tylko, zeby dalo sie wystartowac)
     try {
       const b = await readBody(req);
       if (gameRunning()) return json(res, 409, {error: 'Gra trwa.'});
       if (b.action === 'add') {
         const s = SLOTS.find(x => !lobby[x]), cat = CATS.find(c => !SLOTS.some(x => lobby[x] && lobby[x].cat === c));
-        if (!s || !cat) return json(res, 409, {error: 'Brak wolnego miejsca albo kota.'});
+        if (!s || !cat || playerCount() >= MAX_PLAYERS) return json(res, 409, {error: 'Brak wolnego miejsca albo kota.'});
         let k = 1; while (SLOTS.some(x => lobby[x] && lobby[x].name === 'AI ' + k)) k++;
         lobby[s] = {token: '__bot_' + s, name: 'AI ' + k, ready: true, bot: true, cat};
         console.log(`[bot] + ${lobby[s].name} (${cat})`); pushPresence();

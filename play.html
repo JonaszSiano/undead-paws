@@ -46,6 +46,14 @@ button:disabled{opacity:.4}
 .catopt b{display:block;margin-top:4px}
 #myCat{width:120px;height:120px;object-fit:contain;display:block;margin:0 auto 8px}
 #over{margin:10px 12px;padding:12px;background:#2e8b57;border-radius:8px;text-align:center;font-size:18px}
+#rotatewrap{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:80vh;text-align:center;padding:20px}
+#rotatewrap svg{width:110px;height:110px;animation:rotphone 1.8s ease-in-out infinite}
+@keyframes rotphone{0%,100%{transform:rotate(0deg)}45%,55%{transform:rotate(-90deg)}}
+#rotatewrap p{font-size:16px;margin-top:18px;color:#cfc9df}
+#gear{position:fixed;top:10px;right:10px;z-index:8;width:40px;height:40px;border-radius:50%;background:#2f2745cc;border:1px solid #5b46a0;display:flex;align-items:center;justify-content:center;font-size:20px;cursor:pointer;user-select:none}
+#gearMenu{position:fixed;top:56px;right:10px;z-index:8;background:#2a2240;border:1px solid #7a6aa8;border-radius:10px;padding:8px;min-width:160px;display:none;box-shadow:0 6px 24px #0008}
+#gearMenu.open{display:block}
+#gearMenu button{margin:4px 0}
 </style>
 </head>
 <body>
@@ -62,7 +70,7 @@ button:disabled{opacity:.4}
 </div>
 
 <div id="lobby" class="box hide">
-  <img id="myCat" alt="">
+  <img id="myCat" class="blink" alt="">
   <div style="text-align:center">Jesteś w lobby jako <b id="me"></b>.</div>
   <div class="dim" style="margin:8px 0">Kliknij Ready. Gdy wszyscy są gotowi, ktokolwiek klika „Start gry”.</div>
   <button id="readyBtn" onclick="toggleReady()">Ready</button>
@@ -72,7 +80,22 @@ button:disabled{opacity:.4}
   <div id="who2" style="margin-top:10px;font-size:14px"></div>
 </div>
 
+<div id="rotate" class="hide">
+  <div id="rotatewrap">
+    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="6" y="2" width="12" height="20" rx="2.5" stroke="#ffd166" stroke-width="1.6"/>
+      <line x1="10.5" y1="19" x2="13.5" y2="19" stroke="#ffd166" stroke-width="1.6" stroke-linecap="round"/>
+    </svg>
+    <p>Obróć telefon do poziomu,<br>żeby zobaczyć swoje karty.</p>
+  </div>
+</div>
+
 <div id="game" class="hide">
+  <div id="gear" onclick="toggleGear()">⚙</div>
+  <div id="gearMenu">
+    <button onclick="goFullscreen()">Pełny ekran</button>
+    <button onclick="toggleGear()">Zamknij</button>
+  </div>
   <div id="tbl"></div>
   <div id="turnbar"></div>
   <div id="over" class="hide"></div>
@@ -95,17 +118,36 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 let token = localStorage.getItem('up_token');
 if (!token) { token = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now()); localStorage.setItem('up_token', token); }
 $('name').value = localStorage.getItem('up_name') || '';
-const CATS = [['czarny', 'Czarny'], ['niebieski', 'Niebieski'], ['sfinks', 'Sfinks'], ['szary', 'Szary']];
+const CATS = [['czarny', 'Czarny'], ['niebieski', 'Niebieski'], ['rudy', 'Rudy'], ['sfinks', 'Sfinks'], ['szary', 'Szary']];
 let myCat = localStorage.getItem('up_cat') || '', takenCats = new Set(), lastP = {};
 function drawCats(){
   if (myCat && takenCats.has(myCat)) myCat = '';                       // ktos zajal mojego kota: wybierz ponownie
   $('cats').innerHTML = CATS.map(([id, label]) => {
     const taken = takenCats.has(id);
-    return `<button class="catopt ${myCat === id ? 'sel' : ''} ${taken ? 'taken' : ''}" ${taken ? 'disabled' : ''} onclick="pickCat('${id}')"><img src="/assets/fx/cats/${id}/full.png" alt=""><b>${label}</b>${taken ? '<span class="dim">zajęty</span>' : ''}</button>`;
+    return `<button class="catopt ${myCat === id ? 'sel' : ''} ${taken ? 'taken' : ''}" ${taken ? 'disabled' : ''} onclick="pickCat('${id}')"><img class="blink" data-cat="${id}" src="/assets/fx/cats/${id}/full.png" alt=""><b>${label}</b>${taken ? '<span class="dim">zajęty</span>' : ''}</button>`;
   }).join('');
+  blinkScan();
 }
 function pickCat(id){ if (takenCats.has(id)) return; myCat = id; localStorage.setItem('up_cat', id); drawCats(); }
+
+// ---------- mruganie: losowo, rzadko, niezsynchronizowane ----------
+const blinkTimers = new WeakMap();
+function blinkOne(img){
+  clearTimeout(blinkTimers.get(img));
+  const cat = img.dataset.cat, base = `/assets/fx/cats/${cat}/full.png`, closed = `/assets/fx/cats/${cat}/full-closed.png`;
+  const wait = 2500 + Math.random() * 4500;
+  const t = setTimeout(() => {
+    if (!img.isConnected) return;
+    img.src = closed;
+    setTimeout(() => { if (img.isConnected) img.src = base; }, 110 + Math.random() * 60);
+    blinkOne(img);
+  }, wait);
+  blinkTimers.set(img, t);
+}
+function blinkScan(){ document.querySelectorAll('img.blink[data-cat]').forEach(img => { if (!blinkTimers.has(img)) blinkOne(img); }); }
 let slot = null, ready = false, es = null, v = null, selected = new Set(), lastPromptId = 0, pendTimer = null;
+let began = false, dealt = false;   // faza gry wystartowanej z menu (host/begin) i rozdania kart (host/dealt)
+const isLandscape = () => matchMedia('(orientation: landscape)').matches;
 
 // ping co 4-6 min (losowo), dopóki strona jest otwarta
 (function keepAlive(){ setTimeout(() => { fetch('/api/ping').catch(()=>{}); keepAlive(); }, (4 + Math.random() * 2) * 60000); })();
@@ -119,13 +161,26 @@ async function post(url, body){
 function show(stage){
   $('join').classList.toggle('hide', stage !== 'join');
   $('lobby').classList.toggle('hide', stage !== 'lobby');
+  $('rotate').classList.toggle('hide', stage !== 'rotate');
   $('game').classList.toggle('hide', stage !== 'game');
 }
 function stage(){
   if (!slot) show('join');
-  else if (v && v.game) { show('game'); renderGame(); }
-  else show('lobby');
+  else if (v && v.game) {
+    // gra trwa: dopoki telefon jest w pionie albo karty jeszcze nie rozdane, pokaz prosbe o obrot
+    if (!dealt || !isLandscape()) show('rotate');
+    else { show('game'); renderGame(); }
+  }
+  else { began = false; dealt = false; show('lobby'); }
   const b = $('readyBtn'); b.textContent = ready ? 'Ready ✓ (kliknij, aby cofnąć)' : 'Ready'; b.className = ready ? 'ready' : '';
+}
+addEventListener('orientationchange', () => setTimeout(stage, 150));
+matchMedia('(orientation: landscape)').addEventListener('change', () => setTimeout(stage, 150));
+function toggleGear(){ $('gearMenu').classList.toggle('open'); }
+function goFullscreen(){
+  const el = document.documentElement;
+  (el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen && el.webkitRequestFullscreen())?.catch?.(()=>{});
+  $('gearMenu').classList.remove('open');
 }
 
 // ---------- lobby ----------
@@ -136,7 +191,7 @@ async function join(){
   const r = await post('/api/join', {token, name, cat: myCat});
   if (!r.ok){ $('err').textContent = r.data.error || 'Błąd'; return; }
   localStorage.setItem('up_name', name); $('err').textContent = '';
-  slot = r.data.slot; ready = r.data.ready; $('me').textContent = r.data.name || name; $('myCat').src = `/assets/fx/cats/${r.data.cat}/full.png`;
+  slot = r.data.slot; ready = r.data.ready; $('me').textContent = r.data.name || name; $('myCat').src = `/assets/fx/cats/${r.data.cat}/full.png`; $('myCat').dataset.cat = r.data.cat; blinkScan();
   openEvents(); stage();
 }
 async function toggleReady(){
@@ -161,8 +216,16 @@ function openEvents(){
   es = new EventSource('/events?token=' + encodeURIComponent(token));
   es.onopen = () => { $('conn').textContent = 'połączono'; $('conn').className = 'ok'; };
   es.onerror = () => { $('conn').textContent = 'brak połączenia, ponawiam…'; $('conn').className = 'bad'; };
-  es.addEventListener('view', e => { v = JSON.parse(e.data); v.recvAt = Date.now(); if (v.game) { selected = new Set([...selected].filter(id => v.me && v.me.hand.some(c => c.id === id))); } stage(); });
-  es.addEventListener('ended', () => { v = null; ready = false; selected = new Set(); lastPromptId = 0; $('modal').style.display = 'none'; stage(); });
+  es.addEventListener('phase', e => { const d = JSON.parse(e.data); began = !!d.begun; dealt = !!d.dealt; stage(); });
+  es.addEventListener('begin', () => { began = true; dealt = false; stage(); });
+  es.addEventListener('dealt', () => { dealt = true; stage(); });
+  es.addEventListener('view', e => {
+    v = JSON.parse(e.data); v.recvAt = Date.now();
+    if (v.game) { selected = new Set([...selected].filter(id => v.me && v.me.hand.some(c => c.id === id)));
+      if (!began) dealt = true; }   // gra wystartowana bez hosta (stary przycisk "Start gry"): bez ekranu obrotu
+    stage();
+  });
+  es.addEventListener('ended', () => { v = null; ready = false; selected = new Set(); lastPromptId = 0; began = false; dealt = false; $('modal').style.display = 'none'; stage(); });
   es.addEventListener('kicked', () => { slot = null; ready = false; v = null; es.close(); stage(); $('conn').textContent = 'wyrzucony z lobby'; });
 }
 
@@ -262,7 +325,7 @@ function showPrompt(pr){
   const name = localStorage.getItem('up_name');
   if (!name) { stage(); return; }
   const r = await post('/api/join', {token, name, cat: myCat});
-  if (r.ok){ slot = r.data.slot; ready = r.data.ready; $('me').textContent = r.data.name || name; $('myCat').src = `/assets/fx/cats/${r.data.cat}/full.png`; openEvents(); }
+  if (r.ok){ slot = r.data.slot; ready = r.data.ready; $('me').textContent = r.data.name || name; $('myCat').src = `/assets/fx/cats/${r.data.cat}/full.png`; $('myCat').dataset.cat = r.data.cat; blinkScan(); openEvents(); }
   stage();
 })();
 </script>

@@ -102,7 +102,7 @@ textarea{width:100%;height:150px;margin-top:6px;background:#120f19;color:#bdb5d1
     <div id="zapDim"></div>
     <canvas id="zapFx"></canvas>
     <div class="slab" id="deckSlab"><div class="c" id="deckCard"><img src="/assets/cards/back.jpg" alt=""></div></div>
-    <div class="slab" id="discSlab"><div class="c"><img src="/assets/cards/skip.jpg" alt=""></div></div>
+    <div class="slab" id="discSlab"><div class="c"><img id="discImg" src="/assets/cards/skip.jpg" alt="" style="visibility:hidden"></div></div>
     <div id="players"></div>
     <svg id="spot" viewBox="0 0 1344 756" preserveAspectRatio="none">
       <defs>
@@ -175,7 +175,7 @@ textarea{width:100%;height:150px;margin-top:6px;background:#120f19;color:#bdb5d1
 <script src="/fx-deal.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const CATS = '/assets/fx/cats', SW = 1344, SH = 756, KEY = 'fx_setup1';
+const CATS = '/assets/fx/cats', SW = 1344, SH = 756, KEY = 'fx_full2';
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 // ---------- scena: talia i odrzucone na grobach ----------
@@ -371,7 +371,7 @@ function zapBolt() {
 
 // ---------- ustawienia Lontu ----------
 const KEYS = ['fuseMs', 'introMs', 'catBoomMs', 'defuseMs', 'shake', 'stageOp', 'deckN', 'auto'];
-const DEFAULTS = {fuseMs: 8000, introMs: 1300, catBoomMs: 5700, defuseMs: 350, shake: 19, stageOp: 70, deckN: 24, auto: 'none'};
+const DEFAULTS = {fuseMs: 4000, introMs: 1300, catBoomMs: 5700, defuseMs: 350, shake: 19, stageOp: 70, deckN: 24, auto: 'none'};
 function load() { let s = {}; try { s = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {} return Object.assign({}, DEFAULTS, s); }
 function read() { const o = {}; KEYS.forEach(k => { const e = $(k); o[k] = e.tagName === 'SELECT' ? e.value : parseFloat(e.value); }); return o; }
 function show() { KEYS.forEach(k => { const v = $('v_' + k); if (v) v.textContent = parseFloat($(k).value); }); }
@@ -388,7 +388,7 @@ function drawBomb() {
   if (bombLive() || busy) return; let i = +$('who').value;
   if (P[i].dead) { const nxt = [1, 2, 3].map(k => (i + k) % P.length).find(j => !P[j].dead); if (nxt == null) { say('Nikt nie żyje.'); return; } i = nxt; $('who').value = i; }   // martwy nie dobiera: bierze nastepny zywy
   const o = read(); bombIdx = i; clearTimeout(autoTimer); say(P[i].n + ' dobiera Lont…');
-  ctl = FX.bomb.start({cat: P[i].cat, by: P[i].n, introMs: o.introMs, fuseMs: o.fuseMs, defuseMs: o.defuseMs, catBoomMs: o.catBoomMs, shake: o.shake, stageOpacity: o.stageOp / 100,
+  ctl = FX.bomb.start({hideEls: [$('spot')], cat: P[i].cat, by: P[i].n, introMs: o.introMs, fuseMs: o.fuseMs, defuseMs: o.defuseMs, catBoomMs: o.catBoomMs, shake: o.shake, stageOpacity: o.stageOp / 100,
     deckEl: $('deckCard'), shakeTarget: $('app'), avatarEl: $('av' + i),
     onTake: () => { avImg(i).style.visibility = 'hidden'; },
     onBurnt: () => setDead(i),
@@ -436,7 +436,7 @@ function showPlayedCard() {
   });
 }
 const ZOMBIE = FX.SUMMON_DEFAULTS.img, SKIP = '/assets/cards/skip.jpg';
-const setDiscard = src => { const c = $('discSlab').querySelector('.c'); c.querySelector('img').src = src; FX.nope.clear(c); };
+const setDiscard = src => { const c = $('discSlab').querySelector('.c'), im = c.querySelector('img'); if (src) { im.src = src; im.style.visibility = 'visible'; } else im.style.visibility = 'hidden'; FX.nope.clear(c); };
 
 // ---------- wtasowanie bomby do talii: widok talii i suwak ma tylko gracz (w grze: telefon), TV pokazuje napis i wpadajaca karte ----------
 const CUT = {x: 46, w: 112, y: 14, h: 214, gap: 18, out: 42};
@@ -653,7 +653,7 @@ function reviveFx(i) {
 }
 function resetTable() {
   zapToken++; stopZapFx(); $('stage').classList.remove('zap'); P.forEach((q, j) => $('pl' + j).classList.remove('zap'));
-  clearTimeout(autoTimer); place = null; $('cut').innerHTML = ''; $('cutBanner').style.display = 'none'; $('psLab').textContent = 'Suwak odblokuje się, gdy gracz ma wtasować bombę.'; $('ps').classList.remove('on'); $('psOk').disabled = true; setDiscard(SKIP); dir = 1; dirDeg = 0; { const p = $('dirPaw'); p.style.transition = 'none'; p.style.transform = 'rotate(0deg)'; void p.offsetWidth; p.style.transition = ''; } setTurn(0); if (bombLive()) ctl.cancel(); FX.summonStop && FX.summonStop(); $('ask').style.display = 'none'; busy = false;
+  clearTimeout(autoTimer); place = null; $('cut').innerHTML = ''; $('cutBanner').style.display = 'none'; $('psLab').textContent = 'Suwak odblokuje się, gdy gracz ma wtasować bombę.'; $('ps').classList.remove('on'); $('psOk').disabled = true; setDiscard(null); dir = 1; dirDeg = 0; { const p = $('dirPaw'); p.style.transition = 'none'; p.style.transform = 'rotate(0deg)'; void p.offsetWidth; p.style.transition = ''; } setTurn(0); if (bombLive()) ctl.cancel(); FX.summonStop && FX.summonStop(); $('ask').style.display = 'none'; busy = false;
   P.forEach((p, i) => { p.zapped = false; setAlive(i); const s = SIGNS[i]; s.st = 'up'; s.ang = 0; s.vel = 0; s.cfg.state = 'up'; s.pivot.rotation.x = 0; }); world.invalidate(); say('Stół zresetowany.');
 }
 addEventListener('resize', layoutSlabs);
@@ -764,6 +764,7 @@ async function playGame() {
   await intro;
   await wait(250);
   await dealOpening();
+  if (new URLSearchParams(location.search).get('lobby')) fetch('/api/host/dealt', {method: 'POST'}).catch(() => {});   // telefony: mozna pokazac rece
   await wait(600);
   const first = Math.floor(Math.random() * P.length);       // losowy gracz zaczyna
   turn = first; applyTurnUi(first);
