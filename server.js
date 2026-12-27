@@ -36,6 +36,14 @@ const presence = () => mapSlots(s => lobby[s]
   ? {name: lobby[s].name, ready: lobby[s].ready, online: lobby[s].bot ? true : phones[s].size > 0, cat: lobby[s].cat || null, bot: !!lobby[s].bot} : null);
 const pushHost = (event, data) => hostClients.forEach(r => sse(r, event, data));
 const pushPresence = () => { pushHost('presence', presence()); watchers.forEach(r => sse(r, 'presence', presence())); };
+const offTimers = {};
+function offlineCheck(s, ms = 30000) {                 // kto jest offline, ten zwalnia kota i miejsce
+  clearTimeout(offTimers[s]);
+  offTimers[s] = setTimeout(() => {
+    const e = lobby[s];
+    if (e && !e.bot && phones[s].size === 0 && !gameRunning()) { console.log(`[offline] usunięto z lobby: ${e.name}`); lobby[s] = null; views[s] = null; pushPresence(); }
+  }, ms);
+}
 const slotOf = token => SLOTS.find(s => lobby[s] && lobby[s].token === token);
 const gameRunning = () => game && !game.state.over;
 
@@ -138,7 +146,7 @@ const server = http.createServer(async (req, res) => {
       if (SLOTS.some(x => x !== s && lobby[x] && lobby[x].cat === wantCat)) return json(res, 409, {error: 'Ten kot jest już zajęty. Wybierz innego.'});
       lobby[s] = {token: tk, name: gameRunning() ? lobby[s].name : name, ready: lobby[s] ? lobby[s].ready : false, cat: gameRunning() ? lobby[s].cat : wantCat};
       console.log(`[join] ${lobby[s].name} -> ${s.toUpperCase()}`);
-      pushPresence();
+      pushPresence(); offlineCheck(s);
       return json(res, 200, {slot: s, ready: lobby[s].ready, name: lobby[s].name, cat: lobby[s].cat});
     } catch (e) { return json(res, 400, {error: 'bad'}); }
   }
@@ -172,7 +180,7 @@ const server = http.createServer(async (req, res) => {
     if (game) sse(res, 'view', game.viewFor(s)); else if (views[s]) sse(res, 'view', views[s]);
     pushPresence();
     console.log(`[+] ${lobby[s].name} (${s.toUpperCase()}) online`);
-    req.on('close', () => { phones[s].delete(res); pushPresence(); console.log(`[-] ${s.toUpperCase()} offline`); });
+    req.on('close', () => { phones[s].delete(res); pushPresence(); console.log(`[-] ${s.toUpperCase()} offline`); offlineCheck(s); });
     return;
   }
   if (u.pathname === '/api/act' && req.method === 'POST') {

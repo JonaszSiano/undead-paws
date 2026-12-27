@@ -35,7 +35,7 @@ html,body{height:100%;background:#000;overflow:hidden;font-family:"Trebuchet MS"
 <img id="bg" src="bg.gif" alt="" onerror="this.style.display='none'">
 <div class="drift" id="clouds1"></div><div class="drift" id="clouds2"></div><div class="drift" id="fog1"></div><div class="drift" id="fog2"></div>
 <div id="title"><div id="fire">Exploding Kittens</div><div id="zombie">Zombies</div><div id="roster"></div></div>
-<div id="qrbox"><div class="in"><img id="qr" alt="QR"></div><div id="qrcap">Zeskanuj i dołącz</div></div>
+<div id="qrbox"><div class="in"><img id="qr" alt="QR"></div><div id="qrcap">SCAN &amp; JOIN</div></div>
 <div id="menu">
  <div class="item sel" data-id="play">Play</div>
  <div class="item" data-id="addai">Add AI</div>
@@ -88,7 +88,7 @@ let lobbyP={};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function players(){return Object.keys(lobbyP).filter(s=>lobbyP[s]).map(s=>lobbyP[s])}
 function drawRoster(){const ps=players();
- document.getElementById('roster').innerHTML=ps.length?ps.map(p=>'<div class="rrow"><span class="sq'+(p.ready?' on':'')+'"></span>'+(p.cat?'<img src="/assets/fx/cats/'+esc(p.cat)+'/avatar-idle.webp" alt="">':'')+'<span>'+esc(p.name)+(p.bot?' <span class="ai">AI</span>':'')+'</span></div>').join(''):'<div id="rhint">zeskanuj kod QR telefonem</div>';
+ document.getElementById('roster').innerHTML=ps.length?ps.map(p=>'<div class="rrow"><span class="sq'+(p.ready?' on':'')+'"></span>'+(p.cat?'<img src="/assets/fx/cats/'+esc(p.cat)+'/icon.png" alt="">':'')+'<span>'+esc(p.name)+(p.bot?' <span class="ai">AI</span>':'')+'</span></div>').join(''):'<div id="rhint">zeskanuj kod QR telefonem</div>';
  render()}
 document.getElementById('qr').src='/qr?t='+Date.now();
 const lobbyEs=new EventSource('/lobby-events');

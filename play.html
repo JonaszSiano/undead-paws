@@ -40,11 +40,11 @@ button:disabled{opacity:.4}
 #modal p{white-space:pre-line}
 #cats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0 12px}
 .catopt{position:relative;background:#2f2745;border:3px solid #3a3150;border-radius:14px;padding:6px;margin:0;width:auto;color:#e8e4f0;font-size:14px;cursor:pointer}
-.catopt img{display:block;width:100%;aspect-ratio:1;border-radius:50%;object-fit:cover;background:#1a1526}
+.catopt img{display:block;width:100%;aspect-ratio:1;object-fit:contain}
 .catopt.sel{border-color:#ffd166;box-shadow:0 0 14px #ffd16688}
 .catopt.taken{opacity:.35;filter:grayscale(.8)}
 .catopt b{display:block;margin-top:4px}
-#myCat{width:84px;height:84px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 8px;border:3px solid #ffd166;background:#1a1526}
+#myCat{width:120px;height:120px;object-fit:contain;display:block;margin:0 auto 8px}
 #over{margin:10px 12px;padding:12px;background:#2e8b57;border-radius:8px;text-align:center;font-size:18px}
 </style>
 </head>
@@ -101,7 +101,7 @@ function drawCats(){
   if (myCat && takenCats.has(myCat)) myCat = '';                       // ktos zajal mojego kota: wybierz ponownie
   $('cats').innerHTML = CATS.map(([id, label]) => {
     const taken = takenCats.has(id);
-    return `<button class="catopt ${myCat === id ? 'sel' : ''} ${taken ? 'taken' : ''}" ${taken ? 'disabled' : ''} onclick="pickCat('${id}')"><img src="/assets/fx/cats/${id}/avatar-idle.webp" alt=""><b>${label}</b>${taken ? '<span class="dim">zajęty</span>' : ''}</button>`;
+    return `<button class="catopt ${myCat === id ? 'sel' : ''} ${taken ? 'taken' : ''}" ${taken ? 'disabled' : ''} onclick="pickCat('${id}')"><img src="/assets/fx/cats/${id}/full.png" alt=""><b>${label}</b>${taken ? '<span class="dim">zajęty</span>' : ''}</button>`;
   }).join('');
 }
 function pickCat(id){ if (takenCats.has(id)) return; myCat = id; localStorage.setItem('up_cat', id); drawCats(); }
@@ -136,7 +136,7 @@ async function join(){
   const r = await post('/api/join', {token, name, cat: myCat});
   if (!r.ok){ $('err').textContent = r.data.error || 'Błąd'; return; }
   localStorage.setItem('up_name', name); $('err').textContent = '';
-  slot = r.data.slot; ready = r.data.ready; $('me').textContent = r.data.name || name; $('myCat').src = `/assets/fx/cats/${r.data.cat}/avatar-idle.webp`;
+  slot = r.data.slot; ready = r.data.ready; $('me').textContent = r.data.name || name; $('myCat').src = `/assets/fx/cats/${r.data.cat}/full.png`;
   openEvents(); stage();
 }
 async function toggleReady(){
@@ -262,7 +262,7 @@ function showPrompt(pr){
   const name = localStorage.getItem('up_name');
   if (!name) { stage(); return; }
   const r = await post('/api/join', {token, name, cat: myCat});
-  if (r.ok){ slot = r.data.slot; ready = r.data.ready; $('me').textContent = r.data.name || name; $('myCat').src = `/assets/fx/cats/${r.data.cat}/avatar-idle.webp`; openEvents(); }
+  if (r.ok){ slot = r.data.slot; ready = r.data.ready; $('me').textContent = r.data.name || name; $('myCat').src = `/assets/fx/cats/${r.data.cat}/full.png`; openEvents(); }
   stage();
 })();
 </script>
