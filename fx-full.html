@@ -497,6 +497,7 @@ function placeBomb(player) {
 }
 // ---------- tura i Skip z oknem NOPE ----------
 const NOPE_IDX = P.length - 1, sleep = ms => new Promise(r => setTimeout(r, ms));
+function playDealSfx() { try { const a = new Audio('/assets/sfx/carddeal.mp3'); a.volume = 0.7; a.play().catch(() => {}); } catch (e) {} }
 let turn = 0, dir = 1, dirDeg = 0;                // dir 1 = w prawo (Damian, Aga, Agusia, Mordeczka), -1 = w lewo
 // reflektor w kolorze ramki awatara gracza (od lewej: zielony, niebieski, zolty, zielony); reszta sceny zachowuje swoje kolory
 const PCOL = P.map(p => p.col), hexRgb = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16));
@@ -605,6 +606,7 @@ async function drawCard() {
   if (mode === 'bomb' || (mode === 'random' && Math.random() < 0.2)) { $('who').value = i; drawBomb(); return; }   // bomba: normalna scena Lontu
   busy = true;
   try {
+    playDealSfx();
     const sp = bombSpot(), dr = $('deckCard').getBoundingClientRect(), el = document.createElement('div');
     el.style.cssText = `position:fixed;left:${sp.x}px;top:${sp.y}px;width:${sp.w}px;height:${sp.h}px;margin:${-sp.h / 2}px 0 0 ${-sp.w / 2}px;z-index:66;border-radius:12px;overflow:hidden;background:url(/assets/cards/back.jpg) center/cover #3b3157;box-shadow:0 8px 30px #000a;pointer-events:none;opacity:0`;
     document.body.appendChild(el); say(P[i].n + ' dobiera kartę…');
@@ -721,7 +723,7 @@ async function dealOpening() {
       {transform: T(sx + (tx - sx) * 0.6, sy + (ty - sy) * 0.6 - sw * 0.04, rr, (1 + sc) / 2 + 0.1, 90), offset: 0.55},
       {transform: T(tx, ty, rr * 0.4, sc, 180), offset: 1}
     ], {duration: flyA, delay: i * stepA, easing: 'cubic-bezier(.3,.1,.3,1)', fill: 'both'});
-    setTimeout(() => { $('deckCard').animate([{transform: 'translateY(0)'}, {transform: 'translateY(3px)', offset: 0.4}, {transform: 'none'}], {duration: 240}); }, i * stepA);
+    setTimeout(() => { $('deckCard').animate([{transform: 'translateY(0)'}, {transform: 'translateY(3px)', offset: 0.4}, {transform: 'none'}], {duration: 240}); playDealSfx(); }, i * stepA);
   });
   await wait((n - 1) * stepA + flyA);
   layer.style.background = 'rgba(0,0,0,.5)';
@@ -736,6 +738,7 @@ async function dealOpening() {
     const [tx0, ty0] = slot(i), rr = (i % 2 ? 1 : -1) * 2.5 * 0.4;
     setTimeout(() => {
       const tr = $('pl' + i).querySelector('.hand').getBoundingClientRect(), tx = tr.left + tr.width / 2, ty = tr.top + tr.height - Math.min(landH, tr.height) / 2, r1 = (Math.random() - 0.5) * 20;
+      playDealSfx();
       el.animate([
         {transform: T(tx0, ty0, rr, sc, 360)},
         {transform: T((tx0 + tx) / 2, (ty0 + ty) / 2 - sw * 0.05, (rr + r1) / 2, (sc + landSc) / 2 + 0.1, 360), offset: 0.5},
@@ -786,6 +789,16 @@ addEventListener('keydown', e => { if (/INPUT|TEXTAREA|SELECT/.test(e.target.tag
 // klik w talie zawsze wyciaga bombe
 $('deckSlab').addEventListener('click', () => drawBomb());
 apply(load()); layoutSlabs(); $('spot').style.opacity = 0; P.forEach(p => FX.bomb.preload({cat: p.cat})); FX.summonPreload(); say('Kliknij PLAY.');
+// ---------- taunt z telefonu: dzwiek na ekranie TV (megafon w /play) ----------
+if (new URLSearchParams(location.search).get('lobby')) {
+  const tauntAudio = new Audio('/assets/sfx/taunt1.mp3');
+  $('playBtn').addEventListener('click', () => { tauntAudio.play().then(() => tauntAudio.pause()).catch(() => {}); }, {once: true});   // odblokowanie autoplay po kliknieciu PLAY
+  new EventSource('/lobby-events').addEventListener('taunt', e => {
+    const d = JSON.parse(e.data);
+    say(`${d.by || 'Gracz'} odpala dzwiek...`);
+    try { tauntAudio.currentTime = 0; tauntAudio.play().catch(() => {}); } catch (err) {}
+  });
+}
 </script>
 </body>
 </html>

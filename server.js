@@ -198,6 +198,16 @@ const server = http.createServer(async (req, res) => {
       return json(res, r.ok ? 200 : 400, r);
     } catch (e) { return json(res, 400, {ok: false, error: 'bad'}); }
   }
+  if (u.pathname === '/api/taunt' && req.method === 'POST') {    // telefon: megafon -> dzwiek na ekranie TV
+    try {
+      const b = await readBody(req);
+      const s = slotOf(String(b.token || ''));
+      if (!s) return json(res, 403, {error: 'Najpierw dołącz.'});
+      watchers.forEach(r => sse(r, 'taunt', {by: lobby[s].name}));
+      console.log(`[taunt] ${lobby[s].name}`);
+      return json(res, 200, {ok: true});
+    } catch (e) { return json(res, 400, {error: 'bad'}); }
+  }
   if (u.pathname === '/api/host/begin' && req.method === 'POST') {    // menu: Play -> startuje gre dla graczy z lobby
     if (gameRunning() && begun) return json(res, 200, {ok: true, again: true});
     const entries = SLOTS.filter(x => lobby[x]).map(x => ({slot: x, name: lobby[x].name, ready: lobby[x].ready}));

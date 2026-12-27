@@ -11,9 +11,10 @@
   const FX = g.FX = g.FX || {};
   const DEF = {cardsEach: 8, order: 'round', stepMs: 110, flightMs: 520, arc: 70, spin: 14, backUrl: '/assets/cards/back.jpg',
                deckEl: null, targets: [], count: 0, getTarget: null, firstCard: null, pauseMs: 500, firstFlightMs: 1600, restHeightPx: 0, liftPx: 0,
-               onLaunch: null, onLand: null, onRestStart: null};
+               onLaunch: null, onLand: null, onRestStart: null, dealSfx: '/assets/sfx/carddeal.mp3'};
   let current = null;
   const rnd = (a, b) => a + Math.random() * (b - a);
+  function playDealSfx(url) { if (!url) return; try { const a = new Audio(url); a.volume = 0.7; a.play().catch(() => {}); } catch (e) {} }
 
   function deal(opts) {
     const o = Object.assign({}, DEF, opts || {});
@@ -63,6 +64,7 @@
         el.appendChild(face);
       }
       layer.appendChild(el);
+      playDealSfx(o.dealSfx);
       const r0 = rnd(-4, 4), r1 = rnd(-o.spin, o.spin);
       const T = (x, y, rot, sc, ry) => `translate(${x}px,${y}px) perspective(900px) rotate(${rot}deg) scale(${sc}) rotateY(${ry}deg)`;
       try {
