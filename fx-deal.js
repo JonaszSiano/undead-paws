@@ -64,7 +64,7 @@
       }
       layer.appendChild(el);
       const r0 = rnd(-4, 4), r1 = rnd(-o.spin, o.spin);
-      const T = (x, y, rot, sc, ry) => `perspective(900px) translate(${x}px,${y}px) rotate(${rot}deg) scale(${sc}) rotateY(${ry}deg)`;
+      const T = (x, y, rot, sc, ry) => `translate(${x}px,${y}px) perspective(900px) rotate(${rot}deg) scale(${sc}) rotateY(${ry}deg)`;
       try {
         if (first) {                                         // wylot rewersem, odwrócenie awersem do góry, lot odkryty, przed lądowaniem znów rewers
           el.animate([

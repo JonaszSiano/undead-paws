@@ -252,6 +252,7 @@ const server = http.createServer(async (req, res) => {
     if (err) { res.statusCode = 404; return res.end('404'); }
     res.setHeader('Content-Type', MIME[path.extname(file)] || 'application/octet-stream');
     res.setHeader('Accept-Ranges', 'bytes');
+    res.setHeader('Cache-Control', 'no-cache');
     const rg = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');                  // zakresy: potrzebne audio (zapetlanie muzyki)
     if (rg && (rg[1] || rg[2])) {
       const a = rg[1] === '' ? Math.max(0, data.length - Number(rg[2])) : Number(rg[1]);
