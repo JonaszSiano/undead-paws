@@ -1,4 +1,4 @@
 node_modules/
-# oryginalne grafiki kart nie trafiaja do repozytorium ani na publiczny serwer
-assets/cards/
+# stare zdjecia kart (tylko lokalnie, nie publikujemy)
 assets/fx/cats/*/avatar-idle.orig.webp
+assets/cards-old/

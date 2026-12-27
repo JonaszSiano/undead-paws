@@ -244,7 +244,7 @@ const server = http.createServer(async (req, res) => {
   let p = u.pathname === '/' ? '/index.html' : decodeURIComponent(u.pathname);
   if (p.endsWith('/')) p += 'index.html';
   const m = p.match(/^\/assets\/cards\/([a-z0-9_-]+)\.jpg$/i);
-  if (publicMode && m) p = `/assets/placeholders/${m[1]}.svg`;
+  // karty AI sa publiczne: placeholdery juz nie podmieniaja grafik
   const file = path.normalize(path.join(ROOT, p));
   const blocked = ['server.js', 'game.js', 'gen-placeholders.js', 'package.json', 'package-lock.json', 'render.yaml'];
   if (!file.startsWith(ROOT) || file.includes('node_modules') || file.includes(path.sep + '.git') || blocked.includes(path.basename(file))) { res.statusCode = 403; return res.end('no'); }
