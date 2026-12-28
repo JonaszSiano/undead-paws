@@ -771,6 +771,7 @@ async function playGame() {
   await intro;
   await wait(250);
   await dealOpening();
+  playSfx('dealtheme', 0.6);
   if (new URLSearchParams(location.search).get('lobby')) fetch('/api/host/dealt', {method: 'POST'}).catch(() => {});   // telefony: mozna pokazac rece
   await wait(600);
   const first = Math.floor(Math.random() * P.length);       // losowy gracz zaczyna
