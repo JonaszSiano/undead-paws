@@ -846,7 +846,7 @@ let escTimes = [];
 addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   const now = Date.now(); escTimes = escTimes.filter(t => now - t < 3000); escTimes.push(now);
-  if (escTimes.length >= 3) { escTimes = []; fetch('/api/host/endgame', {method: 'POST'}).catch(() => {}); say('Gra zakończona (3x ESC). Powrót do lobby.'); }
+  if (escTimes.length >= 3) { escTimes = []; say('Gra zakończona (3x ESC). Powrót do ekranu głównego.'); fetch('/api/host/endgame', {method: 'POST'}).catch(() => {}).finally(() => { location.href = '/menu/index.html'; }); }
 });
 // klik w talie zawsze wyciaga bombe
 $('deckSlab').addEventListener('click', () => { if (LOBBY && tableSeen) return; drawBomb(); });   // w prawdziwej grze klik w talie nic nie robi (Lont przychodzi z serwera)
@@ -971,8 +971,8 @@ async function bombTask(t) {              // Lont z serwera: scena z introMs/fus
   const remain = Math.max(0, b.msLeft - (performance.now() - t.rx));
   const run = {seq: b.seq, resolve: null}; bombRun = run;
   const c = startBombFx(i, Object.assign(read(), {introMs: b.introMs, fuseMs: b.fuseMs, defuseMs: b.defuseMs, remainMs: remain}));
-  const st0 = bombState[b.seq];
-  const res = st0 && st0 !== 'burning' ? st0 : await Promise.race([new Promise(r => { run.resolve = r; }), c.done.then(() => 'local')]);
+  // czekamy, az albo animacja lontu sama dojdzie do konca (introMs+fuseMs), albo serwer wczesniej przysle wynik (bombSignal ustawi bombState i wywola run.resolve)
+  const res = await Promise.race([new Promise(r => { run.resolve = r; }), c.done.then(() => bombState[b.seq] || 'local')]);
   if (res === 'defused') {
     const anyDead = P.some(p => p.dead);
     c.hold();                                                       // lont przestaje sie palic
@@ -990,10 +990,42 @@ async function bombTask(t) {              // Lont z serwera: scena z introMs/fus
 async function srvTurn(i, t, label) {
   turn = i; applyTurnUi(i);
   const x = t.turnsLeft > 1 ? ` (x${t.turnsLeft})` : '';
-  await announceTurn(i, label || `TURA GRACZA: ${P[i].n.toLocaleUpperCase('pl')}${x}`);
+  if (label) await announceTurn(i, label);                 // tylko pierwszy gracz partii: pelna scena (kot na srodek, reflektor)
+  else await quickTurnAnnounce(i, `TURA: ${P[i].n.toLocaleUpperCase('pl')}${x}`);   // kazda kolejna tura: krotkie podswietlenie, bez lotu na srodek
+}
+// krotkie podswietlenie zmiany tury: reflektor przeskakuje na nowego gracza na miejscu, krotki napis nad jego nagrobkiem - bez lotu kota na srodek
+function quickTurnAnnounce(i, label) {
+  return new Promise(res => {
+    const st = $('stage').getBoundingClientRect(), r = $('av' + i).getBoundingClientRect(), k = st.width / 1344, sp = $('spot');
+    cancelAnimationFrame(spotRaf);
+    const T = spotTarget(i);
+    spotPos = T; setSpot(T); sp.style.opacity = 1;
+    sp.animate([{opacity: 0.4}, {opacity: 1}], {duration: 260, easing: 'ease-out'});
+    const bn = $('turnBanner'); bn.textContent = label; bn.style.setProperty('--tc', PCOL[i]);
+    bn.style.top = '8%';                                    // nad stolem, nie na srodku sceny - nie przeszkadza w widoku kart
+    bn.animate([{opacity: 0, transform: 'translateY(-8px) scale(.94)'}, {opacity: 1, transform: 'none'}], {duration: 260, easing: 'ease-out', fill: 'forwards'});
+    setTimeout(async () => {
+      await bn.animate([{opacity: 1}, {opacity: 0}], {duration: 260, fill: 'forwards'}).finished;
+      bn.style.top = ''; bn.getAnimations().forEach(a => a.cancel()); res();
+    }, 1100);
+  });
 }
 async function deathTask(i) { if (P[i].dead) return; setCountP(i, 0); setDead(i); signFall(i); say(P[i].n + ' zginął.'); await sleep(600); }
 async function reviveTask(i) { if (!P[i].dead) return; await reviveFx(i); say(P[i].n + ' wraca do gry.'); }
+async function shuffleTask() {             // Wir (shufflenow): talia sie "miesza" - kilka szybkich drzenia + blysk, bez zadnej konkretnej karty
+  const el = $('deckCard'); if (!el) return;
+  say('Talia przetasowana.');
+  await el.animate([
+    {transform: 'translate(0,0) rotate(0deg)'},
+    {transform: 'translate(-3px,-2px) rotate(-4deg)', offset: 0.15},
+    {transform: 'translate(3px,2px) rotate(4deg)', offset: 0.3},
+    {transform: 'translate(-3px,1px) rotate(-3deg)', offset: 0.45},
+    {transform: 'translate(2px,-2px) rotate(3deg)', offset: 0.6},
+    {transform: 'translate(-2px,1px) rotate(-2deg)', offset: 0.75},
+    {transform: 'translate(0,0) rotate(0deg)'}
+  ], {duration: 500, easing: 'ease-in-out'}).finished;
+  playDealSfx();
+}
 async function showWinner(t) {
   const i = pIdx(t, t.winner), name = String(t.winner || '?'), box = $('winBanner');
   const col = i >= 0 ? PCOL[i] : '#ffd166', av = i >= 0 ? `${CATS}/${P[i].cat}/avatar-idle.webp` : '';
@@ -1016,6 +1048,7 @@ function syncFromServer(t) {
   else if (lpNew && t.lastPlay.kind === 'nope') { flight = true; enqueue(() => vetoNope(t)); }
   if (L.pending && !t.pending) { flight = true; enqueue(() => vetoClose()); }
   if (t.bomb && t.bomb.state === 'burning' && (!L.bomb || L.bomb.seq !== t.bomb.seq)) { flight = true; enqueue(() => bombTask(t)); }
+  if (t.shuffleSeq !== L.shuffleSeq) enqueue(() => shuffleTask());
   const dDeck = t.deckCount - L.deckCount;
   t.players.forEach((pl, k) => {
     const i = pIdx(t, pl.name), o = L.players[k]; if (i < 0 || !o) return;

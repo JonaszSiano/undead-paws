@@ -63,7 +63,7 @@ button:disabled{opacity:.4}
 #gearMenu.open{display:block}
 #gearMenu button{margin:4px 0}
 /* ---------- gra: pelny landscape. gora: scena (puste miejsce / zagrywana karta / Veto). dol: talia+Dobierz (lewo), podglad+Zagraj karte (prawo), reka na samym dole ---------- */
-#game{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;color:#f0e6c8;
+#game{position:fixed;left:0;right:0;bottom:0;max-height:100vh;max-height:100dvh;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;color:#f0e6c8;
   background:#2a1f0d;background-image:
     repeating-linear-gradient(45deg,rgba(255,215,120,.05) 0 2px,transparent 2px 14px),
     repeating-linear-gradient(-45deg,rgba(255,215,120,.04) 0 2px,transparent 2px 14px),
@@ -71,27 +71,25 @@ button:disabled{opacity:.4}
 #game .dim{color:#c9b98a}
 #game .ok{color:#8fe3a0}
 #game .bad{color:#ff9b9b}
-#scene{flex:1 1 auto;display:flex;align-items:center;justify-content:center;min-height:0;position:relative}
+#scene{display:flex;align-items:flex-end;justify-content:center;position:relative;padding-bottom:4px}
 #over{background:#3d2e0f;border:1px solid #ffd166;border-radius:8px;padding:10px 16px;text-align:center}
 #pendCard{display:flex;flex-direction:column;align-items:center;gap:6px}
 #pendCard img{width:clamp(70px,16vw,140px);aspect-ratio:5/7;object-fit:cover;border-radius:8px;box-shadow:0 0 18px #ffd16688;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
 #pendCard .lbl{font-size:13px;text-align:center}
 #pendCard button{width:auto;padding:8px 18px}
-/* deck + discard: razem, wycentrowane nad reka, widoczne tylko gdy scena jest pusta (nie podczas Veto/zwyciestwa) */
-#deckDiscRow{display:flex;align-items:center;gap:18px}
-#deckDiscRow .col{display:flex;flex-direction:column;align-items:center;gap:3px}
+/* deck + discard: razem, wycentrowane, kazdy z wlasnym przyciskiem akcji pod spodem */
+#deckDiscRow{display:flex;align-items:flex-start;gap:22px}
+#deckDiscRow .col{display:flex;flex-direction:column;align-items:center;gap:4px}
 #deckDiscRow .lbl2{font-size:10px;color:#c9b98a}
-#deckStack{position:relative;width:clamp(50px,14vw,90px);aspect-ratio:5/7}
+#deckStack{position:relative;width:clamp(46px,11vw,72px);aspect-ratio:5/7}
 #deckStack .c{position:absolute;inset:0;border-radius:6px;background:url(/assets/cards/back.jpg) center/cover;border:1px solid #7a6aa8;box-shadow:0 2px 6px #0006}
 #deckCount{font-size:10px;color:#c9b98a}
-#discStack{width:clamp(50px,14vw,90px);aspect-ratio:5/7;border-radius:6px;overflow:hidden;border:1px dashed #ffd16666;background:#00000022}
+#discStack{width:clamp(46px,11vw,72px);aspect-ratio:5/7;border-radius:6px;overflow:hidden;border:1px dashed #ffd16666;background:#00000022}
 #discStack img{width:100%;height:100%;object-fit:cover;display:block}
-#bottomBar{flex:0 0 auto;display:flex;align-items:flex-end;gap:10px;padding:4px 10px 6px}
-#drawBtn{width:clamp(70px,16vw,110px);flex:0 0 auto;font-size:13px;padding:10px 4px;align-self:center}
-#handWrap{flex:1 1 auto;display:flex;align-items:flex-end;padding:6px 4px;overflow-x:auto;overflow-y:visible;min-height:0}
-#hand{display:flex;gap:4px;margin:0 auto;height:100%;align-items:flex-end;padding-top:26%}
-#playBtn{width:clamp(70px,16vw,110px);flex:0 0 auto;font-size:13px;padding:10px 4px;align-self:center}
-#gerr{flex:0 0 auto;min-height:14px;padding:0 10px;font-size:12px;text-align:center}
+#drawBtn,#playBtn{width:clamp(56px,13vw,90px);margin:0;font-size:12px;padding:8px 2px}
+#gerr{min-height:14px;padding:0 10px;font-size:12px;text-align:center}
+#handWrap{display:flex;align-items:flex-end;padding:4px 4px 8px;overflow-x:auto;overflow-y:visible}
+#hand{display:flex;gap:4px;margin:0 auto;height:clamp(90px,22vh,150px);align-items:flex-end;padding-top:18px}
 #handWrap .card{overflow:visible}
 .card{flex:0 0 auto;width:clamp(44px,13vw,110px);background:transparent;border:2px solid transparent;border-radius:7px;padding:0;text-align:center;font-size:9px;transition:transform .15s;align-self:flex-end;height:92%}
 .card img{width:100%;aspect-ratio:5/7;object-fit:cover;border-radius:5px;display:block;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
@@ -152,16 +150,12 @@ button:disabled{opacity:.4}
     <div id="over" class="hide"></div>
     <div id="pendCard" class="hide"></div>
     <div id="deckDiscRow">
-      <div class="col"><div id="deckStack"></div><div id="deckCount"></div></div>
-      <div class="col"><div id="discStack"></div><div class="lbl2">Stos</div></div>
+      <div class="col"><div id="deckStack"></div><div id="deckCount"></div><button id="drawBtn" onclick="drawEnd()">Dobierz</button></div>
+      <div class="col"><div id="discStack"></div><div class="lbl2">Stos</div><button id="playBtn" onclick="playSel()">Zagraj kartę</button></div>
     </div>
   </div>
   <div id="gerr"></div>
-  <div id="bottomBar">
-    <button id="drawBtn" onclick="drawEnd()">Dobierz</button>
-    <div id="handWrap"><div id="hand"></div></div>
-    <button id="playBtn" onclick="playSel()">Zagraj kartę</button>
-  </div>
+  <div id="handWrap"><div id="hand"></div></div>
 </div>
 <div id="zoomView" onclick="closeZoom()"><img id="zoomImg" alt=""></div>
 <div id="modal"><div class="in" id="modalin"></div></div>
@@ -434,12 +428,13 @@ function closeZoom(){ $('zoomView').classList.remove('show'); }
 function zoomStart(img){ longPressTimer = setTimeout(() => openZoom(img.dataset.img), 380); }
 function zoomEnd(){ clearTimeout(longPressTimer); }
 async function playSel(){
+  if ($('playBtn').disabled) return;
   if (!selected.size){ err('Zaznacz kartę.'); return; }
   const r = await post('/api/act', {token, type:'play', ids:[...selected]});
   if (!r.ok) err(r.data.error || 'Nie można zagrać.'); else { selected = new Set(); err(''); }
 }
 async function vetoNow(id){ const r = await post('/api/act', {token, type:'play', ids:[id]}); if (!r.ok) err(r.data.error); }
-async function drawEnd(){ const r = await post('/api/act', {token, type:'draw'}); err(r.ok ? '' : (r.data.error || '')); }
+async function drawEnd(){ if ($('drawBtn').disabled) return; const r = await post('/api/act', {token, type:'draw'}); err(r.ok ? '' : (r.data.error || '')); }
 function err(m){ $('gerr').textContent = m; if (m) setTimeout(() => { if ($('gerr').textContent === m) $('gerr').textContent = ''; }, 4000); }
 function showPrompt(pr){
   const m = $('modal'), i = $('modalin');
