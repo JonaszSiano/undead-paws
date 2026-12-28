@@ -7,8 +7,9 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#15121c;color:#e8e4f0;font-family:Segoe UI,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
-header{padding:8px 12px;background:#241e33;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
-#conn{font-size:12px}
+header{display:none}
+#connDot{position:fixed;top:8px;left:8px;z-index:20;width:10px;height:10px;border-radius:50%;background:#ff6b6b;box-shadow:0 0 6px #ff6b6b}
+#connDot.ok{background:#7be495;box-shadow:0 0 6px #7be495}
 .ok{color:#7be495}.bad{color:#ff6b6b}.dim{color:#9b93b3}
 .box{padding:16px 14px}
 input{width:100%;font-size:18px;padding:12px;border-radius:8px;border:1px solid #5b46a0;background:#2f2745;color:#fff;margin:8px 0}
@@ -38,11 +39,11 @@ button:disabled{opacity:.4}
 #deckStack .c{position:absolute;inset:0;border-radius:7px;background:url(/assets/cards/back.jpg) center/cover;border:2px solid #7a6aa8;box-shadow:0 3px 8px #0006}
 #deckCount{font-size:13px;color:#9b93b3}
 #over{margin:10px 12px;padding:12px;background:#2e8b57;border-radius:8px;text-align:center;font-size:18px}
-#rotate{background:#f4f1ec;color:#1a1626;min-height:100vh;min-height:100dvh}
+#rotate{background:#2a1f0d;color:#f0e6c8;min-height:100vh;min-height:100dvh}
 #rotatewrap{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:80vh;text-align:center;padding:20px}
-#rotatewrap svg rect{stroke:#5b46a0}
-#rotatewrap svg line{stroke:#5b46a0}
-#rotatewrap p{font-size:16px;margin-top:18px;color:#4a4458}
+#rotatewrap svg rect{stroke:#ffd166}
+#rotatewrap svg line{stroke:#ffd166}
+#rotatewrap p{font-size:16px;margin-top:18px;color:#c9b98a}
 #rotatewrap svg{width:110px;height:110px;animation:rotphone 1.8s ease-in-out infinite}
 @keyframes rotphone{0%,100%{transform:rotate(0deg)}45%,55%{transform:rotate(-90deg)}}
 #gear{position:fixed;top:10px;right:10px;z-index:8;width:40px;height:40px;border-radius:50%;background:#2f2745cc;border:1px solid #5b46a0;display:flex;align-items:center;justify-content:center;font-size:20px;cursor:pointer;user-select:none}
@@ -53,30 +54,34 @@ button:disabled{opacity:.4}
 #gearMenu.open{display:block}
 #gearMenu button{margin:4px 0}
 /* ---------- gra: pelny landscape, karty w jednym rzedzie, akcje nad nimi ---------- */
-#game{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;background:#f4f1ec;color:#1a1626}
-#game .dim{color:#6b6478}
-#game .ok{color:#1f8a4c}
-#game .bad{color:#c62828}
+#game{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;color:#f0e6c8;
+  background:#2a1f0d;background-image:
+    repeating-linear-gradient(45deg,rgba(255,215,120,.05) 0 2px,transparent 2px 14px),
+    repeating-linear-gradient(-45deg,rgba(255,215,120,.04) 0 2px,transparent 2px 14px),
+    radial-gradient(ellipse at 50% 0%,#4a3814 0%,#2a1f0d 70%)}
+#game .dim{color:#c9b98a}
+#game .ok{color:#8fe3a0}
+#game .bad{color:#ff9b9b}
 #topbar{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:6px 54px 4px 10px;overflow-x:auto;white-space:nowrap}
-#over{margin:4px 10px;flex:0 0 auto}
+#over{margin:4px 10px;flex:0 0 auto;background:#3d2e0f;border:1px solid #ffd166;border-radius:8px;padding:8px;text-align:center}
 #pend{margin:2px 10px;padding:4px 8px;border-radius:6px;background:#4a3b12;color:#ffd166;font-size:12px;flex:0 0 auto}
-#turnbar2{flex:0 0 auto;padding:2px 10px;font-size:13px;min-height:1.4em}
-#actions{flex:0 0 auto;display:flex;gap:8px;padding:4px 10px}
-#actions button{margin:2px 0;font-size:15px;padding:10px}
+#actions{flex:0 0 auto;display:flex;gap:10px;padding:6px 10px}
+#actions button{margin:2px 0;font-size:15px;padding:11px;background:linear-gradient(#3a2d12,#20170a);border:1px solid #ffd16655;color:#ffd166;border-radius:10px;box-shadow:inset 0 1px 0 #ffe9a655,0 2px 6px #0007;font-weight:600;letter-spacing:.03em}
+#actions button:active{transform:translateY(1px);box-shadow:inset 0 1px 0 #ffe9a655,0 1px 3px #0007}
 #gerr{flex:0 0 auto;min-height:16px;padding:0 10px;font-size:13px}
 #handWrap{flex:1 1 auto;display:flex;align-items:flex-end;padding:4px 8px 8px;overflow-x:auto;overflow-y:hidden;min-height:0}
 #hand{display:flex;gap:4px;margin:0 auto;height:100%;align-items:flex-end}
-.card{flex:0 0 auto;width:clamp(44px,13vw,110px);background:#2f2745;border:2px solid transparent;border-radius:7px;padding:2px;text-align:center;font-size:9px;transition:transform .15s;align-self:flex-end;height:92%}
+.card{flex:0 0 auto;width:clamp(44px,13vw,110px);background:transparent;border:2px solid transparent;border-radius:7px;padding:0;text-align:center;font-size:9px;transition:transform .15s;align-self:flex-end;height:92%}
 .card img{width:100%;aspect-ratio:5/7;object-fit:cover;border-radius:5px;display:block}
+.card div{display:none}
 .card div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card.sel{transform:translateY(-18%)}
 .card.sel.no,.card.sel.maybe{border-color:#3b8bff;box-shadow:0 0 8px #3b8bff88}
 .card.sel.yes{border-color:#ffd166;box-shadow:0 0 8px #ffd16688}
-#endBtn{margin:4px 10px 6px}
 </style>
 </head>
 <body>
-<header><b>Undead Paws</b><span id="conn" class="bad">łączenie…</span></header>
+<div id="connDot"></div>
 
 <div id="join" class="box">
   <div>Wybierz nazwę gracza:</div>
@@ -117,17 +122,14 @@ button:disabled{opacity:.4}
     <button onclick="goFullscreen()">Pełny ekran</button>
     <button onclick="toggleGear()">Zamknij</button>
   </div>
-  <div id="topbar"></div>
   <div id="over" class="hide"></div>
   <div id="pend" class="hide"></div>
-  <div id="turnbar2"></div>
   <div id="actions">
     <button id="drawBtn" onclick="drawEnd()">Dobierz</button>
     <button id="playBtn" onclick="playSel()">Zagraj kartę</button>
   </div>
   <div id="gerr"></div>
   <div id="handWrap"><div id="hand"></div></div>
-  <button id="endBtn" class="red hide" onclick="endGame()">Zakończ grę (powrót do lobby)</button>
 </div>
 <div id="modal"><div class="in" id="modalin"></div></div>
 
@@ -233,15 +235,15 @@ async function leave(){
   if (!r.ok){ $('lerr').textContent = r.data.error || ''; return; }
   if (es) es.close();
   slot = null; ready = false; v = null; stage();
-  $('conn').textContent = 'wyszedłeś z lobby'; $('conn').className = 'bad';
+  $('connDot').className = '';
 }
 async function endGame(){ await post('/api/act', {token, type:'endgame'}); }
 
 function openEvents(){
   if (es) es.close();
   es = new EventSource('/events?token=' + encodeURIComponent(token));
-  es.onopen = () => { $('conn').textContent = 'połączono'; $('conn').className = 'ok'; };
-  es.onerror = () => { $('conn').textContent = 'brak połączenia, ponawiam…'; $('conn').className = 'bad'; };
+  es.onopen = () => { $('connDot').className = 'ok'; };
+  es.onerror = () => { $('connDot').className = ''; };
   es.addEventListener('phase', e => { const d = JSON.parse(e.data); began = !!d.begun; dealt = !!d.dealt; stage(); });
   es.addEventListener('begin', () => { began = true; dealt = false; stage(); });
   es.addEventListener('dealt', () => { dealt = true; stage(); });
@@ -252,7 +254,7 @@ function openEvents(){
     stage();
   });
   es.addEventListener('ended', () => { v = null; ready = false; selected = new Set(); lastPromptId = 0; began = false; dealt = false; $('modal').style.display = 'none'; stage(); });
-  es.addEventListener('kicked', () => { slot = null; ready = false; v = null; es.close(); stage(); $('conn').textContent = 'wyrzucony z lobby'; });
+  es.addEventListener('kicked', () => { slot = null; ready = false; v = null; es.close(); stage(); $('connDot').className = ''; });
 }
 
 // lista przy stole (lobby)
@@ -284,16 +286,10 @@ drawCats();
 // ---------- gra ----------
 function renderGame(){
   if (!v || !v.game) return;
-  $('topbar').innerHTML = v.players.map(p => `<span class="pl ${p.alive ? '' : 'dead'} ${p.cur ? 'cur' : ''}">${esc(p.name)} · ${p.count}</span>`).join('');
-  const turnTxt = v.over ? '' : (v.yourTurn ? '<b class="ok">Twoja tura!</b>' : `Tura: <b>${esc(v.cur)}</b> <span class="dim">(patrz na ekran)</span>`) + (v.turnsLeft > 1 ? ` (dobierz x${v.turnsLeft})` : '');
-  $('turnbar2').innerHTML = turnTxt +
-    (v.me && !v.me.alive ? ' <b class="bad">Jesteś martwy</b>' : '') + (v.waitingOn && !v.prompt ? ` <span class="dim">Czekamy na: ${esc(v.waitingOn)}</span>` : '') +
-    (v.bomb && v.bomb.state === 'burning' ? ` <b style="color:#ff9d4d">Lont się pali: ${esc(v.bomb.by)}…</b>` : '') + (v.opening ? ' <b style="color:#ffd166">Rozdanie kart…</b>' : '');
   if (v.yourTurn && !renderGame.wasMine && navigator.vibrate) navigator.vibrate(200);
   renderGame.wasMine = v.yourTurn;
   $('over').classList.toggle('hide', !v.over);
   if (v.over) $('over').textContent = `Koniec gry! Wygrywa ${v.winner}.`;
-  $('endBtn').classList.toggle('hide', false);
 
   const hand = v.me ? v.me.hand : [];
   const ANY_TYPES = new Set(['clair','feed','shufflenow']);

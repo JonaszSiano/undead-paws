@@ -4,13 +4,12 @@
 const T = {
   attack:     {n: 'Natarcie x2',         cnt: 2},
   attackdead: {n: 'Fala Upiorów',   cnt: 3},
-  cat1:       {n: 'Kot Latarnik',     cnt: 4, img: 'cat'},
-  cat2:       {n: 'Kot Pręgus',    cnt: 4, img: 'cat'},
-  cat3:       {n: 'Kot Iskra',    cnt: 4, img: 'cat'},
-  cat4:       {n: 'Kot Mrok',      cnt: 4, img: 'cat'},
   cat5:       {n: 'Slifer Niebiański Kot', cnt: 4, img: 'cat-slifer'},
   cat6:       {n: 'Skrzydlaty Kot Ra', cnt: 4, img: 'cat-ra'},
   cat7:       {n: 'Catelisk Dręczyciel', cnt: 4, img: 'cat-catelisk'},
+  cat8:       {n: 'Niebieskooki Kot-Smok', cnt: 4, img: 'cat-dragon'},
+  cat9:       {n: 'Kot Magik',      cnt: 4, img: 'cat-magician'},
+  cat10:      {n: 'Czerwonooki Czarny Kot', cnt: 4, img: 'cat-redeyes'},
   clair:      {n: 'Wróżka',       cnt: 2, any: 1},
   clone:      {n: 'Odbicie',        cnt: 3},
   dig:        {n: 'Szperacz',   cnt: 4},
@@ -34,7 +33,7 @@ const isCat = t => t.startsWith('cat');
 const isRelic = t => !!(T[t] && T[t].relic);
 const RELIC_TYPES = Object.keys(T).filter(isRelic);
 const imgOf = t => T[t].img || t;
-const INVALID_CLONE = new Set(['clone', 'nope', 'zombie', 'explode', 'cat1', 'cat2', 'cat3', 'cat4', 'cat5', 'cat6', 'cat7', 'relicA', 'relicB', 'relicC', 'relicD', 'relicE']);
+const INVALID_CLONE = new Set(['clone', 'nope', 'zombie', 'explode', 'cat5', 'cat6', 'cat7', 'cat8', 'cat9', 'cat10', 'relicA', 'relicB', 'relicC', 'relicD', 'relicE']);
 const WINDOW_MS = 5000;       // okno na Veto
 const PROMPT_MS = 90000;      // limit czasu na decyzję
 const START_CARDS = 5;        // + 1 Wskrzeszenie
@@ -73,16 +72,15 @@ function createGame(entries, onChange, opts) {
   g.shuffleSeq = 1;                     // pierwsze tasowanie przy starcie partii
   g.cur = Math.floor(Math.random() * g.players.length);
   log(`Gra rozpoczęta. Zaczyna ${g.players[g.cur].name}.`);
-  // otwarcie partii: ekran stołu tasuje talię i rozdaje karty; na ten czas gra jest zablokowana
-  // tasowanie ~1,9 s + rozdanie (pierwsza, odkryta runda, pauza, reszta) + zapas
-  const nP = g.players.length, restCards = nP * START_CARDS;
-  const dealMs = (nP - 1) * K.dealStepMs + K.firstFlightMs + K.dealPauseMs + Math.max(0, restCards - 1) * K.dealStepMs + K.dealFlightMs;
-  const openingMs = K.openingMs != null ? K.openingMs : 1900 + dealMs + 900;
-  if (openingMs > 0) {
+  // otwarcie partii: ekran stołu tasuje talię i rozdaje karty; na ten czas gra jest zablokowana.
+  // opts.openingMs ustawiony na liczbe (>=0): zegar zapasowy jak dawniej (testy). Bez niego: czeka w pelni na TV (revealNext / host.dealt).
+  if (K.openingMs != null && K.openingMs > 0) {
     g.busy = true; g.opening = true;
-    g.openT = setTimeout(() => { g.busy = false; g.opening = false; g.players.forEach(p => { p.revealed = p.hand.length; }); changed(); }, openingMs);
-  } else {
+    g.openT = setTimeout(() => { g.busy = false; g.opening = false; g.players.forEach(p => { p.revealed = p.hand.length; }); changed(); }, K.openingMs);
+  } else if (K.openingMs === 0) {
     g.players.forEach(p => { p.revealed = p.hand.length; });   // brak animacji hosta (np. testy): karty od razu widoczne
+  } else {
+    g.busy = true; g.opening = true;   // host (TV) steruje odslanianiem kart przez revealNext/host.dealt, bez zegara zapasowego - zeby karty naprawde czekaly na animacje
   }
 
   // ---------- decyzje graczy ----------
@@ -376,8 +374,14 @@ function createGame(entries, onChange, opts) {
     p.revealed = Math.min(p.hand.length, p.revealed + 1);
     changed();
   }
+  function finishOpening() {      // host (TV): animacja rozdania skonczona - odkryj wszystko, co ewentualnie zostalo (np. zgubiony request)
+    if (!g.opening) return;
+    clearTimeout(g.openT); g.busy = false; g.opening = false;
+    g.players.forEach(p => { p.revealed = p.hand.length; });
+    changed();
+  }
 
-  return {act, viewFor, destroy, revealNext, state: g};
+  return {act, viewFor, destroy, revealNext, finishOpening, state: g};
 }
 
 module.exports = {createGame, T};

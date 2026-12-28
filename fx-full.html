@@ -809,6 +809,13 @@ document.addEventListener('fullscreenchange', () => {
   if (fs) { panelWas = !document.body.classList.contains('nopanel'); setPanel(false); } else setPanel(panelWas); kick();
 });
 addEventListener('keydown', e => { if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; if (e.key === 'f' || e.key === 'F') toggleFs(); else if (e.key === 'p' || e.key === 'P') togglePanel(); });
+// 3x ESC w ciagu 3s: koniec gry, powrot do lobby (zamiast przycisku "Zakoncz gre" na telefonie)
+let escTimes = [];
+addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  const now = Date.now(); escTimes = escTimes.filter(t => now - t < 3000); escTimes.push(now);
+  if (escTimes.length >= 3) { escTimes = []; fetch('/api/host/endgame', {method: 'POST'}).catch(() => {}); say('Gra zakończona (3x ESC). Powrót do lobby.'); }
+});
 // klik w talie zawsze wyciaga bombe
 $('deckSlab').addEventListener('click', () => drawBomb());
 apply(load()); layoutSlabs(); $('spot').style.opacity = 0; P.forEach(p => FX.bomb.preload({cat: p.cat})); FX.summonPreload(); say('Kliknij PLAY.');

@@ -208,6 +208,14 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, {ok: true});
     } catch (e) { return json(res, 400, {error: 'bad'}); }
   }
+  if (u.pathname === '/api/host/endgame' && req.method === 'POST') {   // TV: 3x ESC w 3s -> koniec gry, powrot do lobby (gracze zostaja w lobby)
+    if (game) { game.destroy(); game = null; begun = false; dealt = false; }
+    SLOTS.forEach(x => { if (lobby[x]) lobby[x].ready = false; phones[x].forEach(r => sse(r, 'ended', {})); });
+    watchers.forEach(r => sse(r, 'ended', {}));
+    pushPresence();
+    console.log('[game] zakonczona przez TV (3x ESC), powrot do lobby');
+    return json(res, 200, {ok: true});
+  }
   if (u.pathname === '/api/host/begin' && req.method === 'POST') {    // menu: Play -> startuje gre dla graczy z lobby
     if (gameRunning() && begun) return json(res, 200, {ok: true, again: true});
     const entries = SLOTS.filter(x => lobby[x]).map(x => ({slot: x, name: lobby[x].name, ready: lobby[x].ready}));
@@ -221,7 +229,7 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, {ok: true});
   }
   if (u.pathname === '/api/host/dealt' && req.method === 'POST') {    // stol: karty rozdane, telefony moga pokazac rece
-    if (begun) { dealt = true; pushPhones('dealt', {}); }
+    if (begun) { dealt = true; pushPhones('dealt', {}); if (game) { game.finishOpening(); broadcast(); } }
     return json(res, 200, {ok: true});
   }
   if (u.pathname === '/api/host/reveal' && req.method === 'POST') {   // stol: karta wyladowala w animacji u gracza slot -> telefon moze ja pokazac
