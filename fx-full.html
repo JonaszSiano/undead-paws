@@ -358,6 +358,7 @@ function zapBolt() {
   $('stage').classList.add('zap'); $('pl' + i).classList.add('zap');
   avImg(i).src = `${CATS}/${P[i].cat}/zap.webp?r=${Date.now()}`;
   say('Piorun trafia: ' + P[i].n + '.');
+  playSfx('electrocute');
   spawnStrike(i, true);
   for (let ms = 150; ms < ZAP_MS - 250; ms += 210 + Math.random() * 110) setTimeout(() => { if (token === zapToken) spawnStrike(i, true); }, ms);
   setTimeout(() => {
