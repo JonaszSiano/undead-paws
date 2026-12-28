@@ -551,6 +551,7 @@ function announceTurn(i, label) {
     await sleep(1700);
     bn.animate([{opacity: 1}, {opacity: 0}], {duration: 300, fill: 'forwards'});
     hand.animate([handTo, handFrom], {duration: 650, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards'});
+    playSfx('catreturn');
     const back = fly.animate([{transform: tf}, {transform: 'none'}], {duration: 650, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards'});
     // reflektor jedzie dokladnie razem z awatarem: ten sam postep animacji, wiec swiatlo zawsze jest nad kotem
     const T = spotTarget(i), s0 = {by: spotPos.by, w: spotPos.w, col: spotPos.col.slice()}, axEnd = ((r.left - st.left) + D / 2) / k, lp = (u, v, p) => u + (v - u) * p;
@@ -795,7 +796,6 @@ apply(load()); layoutSlabs(); $('spot').style.opacity = 0; P.forEach(p => FX.bom
 // ---------- taunt z telefonu: dzwiek na ekranie TV (megafon w /play) ----------
 if (new URLSearchParams(location.search).get('lobby')) {
   const tauntAudio = new Audio('/assets/sfx/taunt1.mp3');
-  $('playBtn').addEventListener('click', () => { tauntAudio.play().then(() => tauntAudio.pause()).catch(() => {}); }, {once: true});   // odblokowanie autoplay po kliknieciu PLAY
   new EventSource('/lobby-events').addEventListener('taunt', e => {
     const d = JSON.parse(e.data);
     say(`${d.by || 'Gracz'} odpala dzwiek...`);
