@@ -17,7 +17,7 @@ button{background:#5b46a0;color:#fff;border:0;border-radius:8px;padding:12px 16p
 button.ready{background:#2e8b57}
 button.red{background:#7a2b3a}
 button:disabled{opacity:.4}
-.hide{display:none}
+.hide{display:none!important}
 #err,#gerr{color:#ff6b6b;font-size:14px;min-height:18px}
 #tbl{display:none}
 .pl{background:#2f2745;border-radius:14px;padding:4px 10px;font-size:13px;flex:0 0 auto}
@@ -342,7 +342,12 @@ function renderGame(){
   } else pe.classList.add('hide');
 
   $('drawBtn').disabled = !(v.yourTurn && !v.pending && !v.prompt && !v.over && !v.opening);
-  $('playBtn').disabled = v.over;
+  const selectedCards = hand.filter(c => selected.has(c.id));
+  const selPlayable = selectedCards.length > 0 && (
+    selectedCards.length === 1 ? singlePlayable(selectedCards[0]) :
+    (comboType && selCats.length === selectedCards.length && selCats.length >= 2)
+  );
+  $('playBtn').disabled = v.over || !selPlayable;
 
   // pytania
   if (v.prompt) { if (v.prompt.id !== lastPromptId) { lastPromptId = v.prompt.id; showPrompt(v.prompt); } }
