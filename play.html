@@ -18,23 +18,11 @@ button.red{background:#7a2b3a}
 button:disabled{opacity:.4}
 .hide{display:none}
 #err,#gerr{color:#ff6b6b;font-size:14px;min-height:18px}
-#tbl{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px}
-.pl{background:#2f2745;border-radius:14px;padding:4px 10px;font-size:13px}
+#tbl{display:none}
+.pl{background:#2f2745;border-radius:14px;padding:4px 10px;font-size:13px;flex:0 0 auto}
 .pl.cur{outline:2px solid #ffd166}
 .pl.dead{opacity:.45;text-decoration:line-through}
-#mid{display:flex;gap:14px;align-items:center;padding:4px 12px}
-#disc{width:70px;height:98px;border-radius:6px;overflow:hidden;background:#3b3157;border:2px solid #7a6aa8;flex:0 0 auto}
-#disc img{width:100%;height:100%;object-fit:cover}
 #turn{font-size:14px;line-height:1.5}
-#pend{margin:6px 12px;padding:8px;border-radius:8px;background:#4a3b12;color:#ffd166;font-size:14px}
-#log{margin:6px 12px;font-size:12px;color:#bdb5d1;max-height:92px;overflow:auto;background:#120f19;padding:6px;border-radius:6px}
-#hand{display:flex;flex-wrap:wrap;gap:8px;padding:8px 10px 130px}
-.card{width:30%;min-width:92px;background:#2f2745;border:3px solid transparent;border-radius:8px;padding:2px;text-align:center;font-size:11px}
-.card img{width:100%;aspect-ratio:5/7;object-fit:cover;border-radius:6px;display:block}
-.card.sel{border-color:#ffd166;transform:translateY(-4px)}
-#bar{position:fixed;bottom:0;left:0;right:0;background:#241e33;padding:8px 10px;border-top:1px solid #3a3150;z-index:6}
-#bar .row{display:flex;gap:8px}
-#bar button{margin:2px 0}
 #modal{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;z-index:9;padding:16px}
 #modal .in{background:#2a2240;border:1px solid #7a6aa8;border-radius:10px;padding:16px;width:100%;max-width:420px;text-align:center}
 #modal p{white-space:pre-line}
@@ -45,11 +33,18 @@ button:disabled{opacity:.4}
 .catopt.taken{opacity:.35;filter:grayscale(.8)}
 .catopt b{display:block;margin-top:4px}
 #myCat{width:120px;height:120px;object-fit:contain;display:block;margin:0 auto 8px}
+#deckPreview{display:flex;flex-direction:column;align-items:center;gap:6px;margin:10px 0}
+#deckStack{position:relative;width:84px;height:118px}
+#deckStack .c{position:absolute;inset:0;border-radius:7px;background:url(/assets/cards/back.jpg) center/cover;border:2px solid #7a6aa8;box-shadow:0 3px 8px #0006}
+#deckCount{font-size:13px;color:#9b93b3}
 #over{margin:10px 12px;padding:12px;background:#2e8b57;border-radius:8px;text-align:center;font-size:18px}
+#rotate{background:#f4f1ec;color:#1a1626;min-height:100vh;min-height:100dvh}
 #rotatewrap{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:80vh;text-align:center;padding:20px}
+#rotatewrap svg rect{stroke:#5b46a0}
+#rotatewrap svg line{stroke:#5b46a0}
+#rotatewrap p{font-size:16px;margin-top:18px;color:#4a4458}
 #rotatewrap svg{width:110px;height:110px;animation:rotphone 1.8s ease-in-out infinite}
 @keyframes rotphone{0%,100%{transform:rotate(0deg)}45%,55%{transform:rotate(-90deg)}}
-#rotatewrap p{font-size:16px;margin-top:18px;color:#cfc9df}
 #gear{position:fixed;top:10px;right:10px;z-index:8;width:40px;height:40px;border-radius:50%;background:#2f2745cc;border:1px solid #5b46a0;display:flex;align-items:center;justify-content:center;font-size:20px;cursor:pointer;user-select:none}
 #taunt{position:fixed;top:10px;right:58px;z-index:8;width:40px;height:40px;border-radius:50%;background:#2f2745cc;border:1px solid #5b46a0;display:flex;align-items:center;justify-content:center;font-size:19px;cursor:pointer;user-select:none;transition:transform .12s}
 #taunt:active{transform:scale(.88)}
@@ -57,6 +52,27 @@ button:disabled{opacity:.4}
 #gearMenu{position:fixed;top:56px;right:10px;z-index:8;background:#2a2240;border:1px solid #7a6aa8;border-radius:10px;padding:8px;min-width:160px;display:none;box-shadow:0 6px 24px #0008}
 #gearMenu.open{display:block}
 #gearMenu button{margin:4px 0}
+/* ---------- gra: pelny landscape, karty w jednym rzedzie, akcje nad nimi ---------- */
+#game{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;background:#f4f1ec;color:#1a1626}
+#game .dim{color:#6b6478}
+#game .ok{color:#1f8a4c}
+#game .bad{color:#c62828}
+#topbar{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:6px 54px 4px 10px;overflow-x:auto;white-space:nowrap}
+#over{margin:4px 10px;flex:0 0 auto}
+#pend{margin:2px 10px;padding:4px 8px;border-radius:6px;background:#4a3b12;color:#ffd166;font-size:12px;flex:0 0 auto}
+#turnbar2{flex:0 0 auto;padding:2px 10px;font-size:13px;min-height:1.4em}
+#actions{flex:0 0 auto;display:flex;gap:8px;padding:4px 10px}
+#actions button{margin:2px 0;font-size:15px;padding:10px}
+#gerr{flex:0 0 auto;min-height:16px;padding:0 10px;font-size:13px}
+#handWrap{flex:1 1 auto;display:flex;align-items:flex-end;padding:4px 8px 8px;overflow-x:auto;overflow-y:hidden;min-height:0}
+#hand{display:flex;gap:4px;margin:0 auto;height:100%;align-items:flex-end}
+.card{flex:0 0 auto;width:clamp(44px,13vw,110px);background:#2f2745;border:2px solid transparent;border-radius:7px;padding:2px;text-align:center;font-size:9px;transition:transform .15s;align-self:flex-end;height:92%}
+.card img{width:100%;aspect-ratio:5/7;object-fit:cover;border-radius:5px;display:block}
+.card div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card.sel{transform:translateY(-18%)}
+.card.sel.no,.card.sel.maybe{border-color:#3b8bff;box-shadow:0 0 8px #3b8bff88}
+.card.sel.yes{border-color:#ffd166;box-shadow:0 0 8px #ffd16688}
+#endBtn{margin:4px 10px 6px}
 </style>
 </head>
 <body>
@@ -76,6 +92,7 @@ button:disabled{opacity:.4}
   <img id="myCat" class="blink" alt="">
   <div style="text-align:center">Jesteś w lobby jako <b id="me"></b>.</div>
   <div class="dim" style="margin:8px 0">Kliknij Ready. Gdy wszyscy są gotowi, ktokolwiek klika „Start gry”.</div>
+  <div id="deckPreview"><div id="deckStack"></div><div id="deckCount"></div></div>
   <button id="readyBtn" onclick="toggleReady()">Ready</button>
   <button onclick="startGame()">Start gry</button>
   <button class="red" onclick="leave()">Wyjdź z lobby</button>
@@ -100,19 +117,17 @@ button:disabled{opacity:.4}
     <button onclick="goFullscreen()">Pełny ekran</button>
     <button onclick="toggleGear()">Zamknij</button>
   </div>
-  <div id="tbl"></div>
-  <div id="turnbar"></div>
+  <div id="topbar"></div>
   <div id="over" class="hide"></div>
   <div id="pend" class="hide"></div>
-  <div id="hand"></div>
-  <div id="bar">
-    <div id="gerr"></div>
-    <div class="row">
-      <button id="playBtn" onclick="playSel()">Zagraj zaznaczone</button>
-      <button id="drawBtn" onclick="drawEnd()">Dobierz i zakończ turę</button>
-    </div>
-    <button id="endBtn" class="red hide" onclick="endGame()">Zakończ grę (powrót do lobby)</button>
+  <div id="turnbar2"></div>
+  <div id="actions">
+    <button id="drawBtn" onclick="drawEnd()">Dobierz</button>
+    <button id="playBtn" onclick="playSel()">Zagraj kartę</button>
   </div>
+  <div id="gerr"></div>
+  <div id="handWrap"><div id="hand"></div></div>
+  <button id="endBtn" class="red hide" onclick="endGame()">Zakończ grę (powrót do lobby)</button>
 </div>
 <div id="modal"><div class="in" id="modalin"></div></div>
 
@@ -241,6 +256,12 @@ function openEvents(){
 }
 
 // lista przy stole (lobby)
+function deckSizeFor(n){ if (n<2) return 0; const pool=69, zombieCnt=5, startCards=5, explodeCnt=4; return (pool-n*startCards)+(zombieCnt-n)+Math.min(n-1,explodeCnt); }
+function drawDeckPreview(nPlayers){
+  const n=deckSizeFor(nPlayers), stack=$('deckStack'), layers=Math.max(1,Math.min(5,Math.ceil(n/14)));
+  stack.innerHTML=Array.from({length:layers},(_,k)=>`<div class="c" style="transform:translate(${k*2}px,${-k*2}px)"></div>`).join('');
+  $('deckCount').textContent = n>0 ? `Talia: ${n} kart` : '';
+}
 function drawWho(p){
   const rows = Object.keys(p).map((s, i) => {
     const d = p[s];
@@ -254,6 +275,7 @@ function drawWho(p){
 const watch = new EventSource('/lobby-events');
 watch.addEventListener('presence', e => {
   lastP = JSON.parse(e.data); drawWho(lastP);
+  drawDeckPreview(Object.values(lastP).filter(Boolean).length);
   takenCats = new Set(Object.keys(lastP).filter(s => lastP[s] && lastP[s].cat && !(slot && s === slot)).map(s => lastP[s].cat));
   if (!slot) drawCats();
 });
@@ -262,11 +284,11 @@ drawCats();
 // ---------- gra ----------
 function renderGame(){
   if (!v || !v.game) return;
-  $('tbl').innerHTML = v.players.map(p => `<span class="pl ${p.alive ? '' : 'dead'} ${p.cur ? 'cur' : ''}">${esc(p.name)} · ${p.count}</span>`).join('');
-  const turnTxt = v.over ? '' : (v.yourTurn ? '<b class="ok" style="font-size:20px">Twoja tura!</b>' : `Tura: <b>${esc(v.cur)}</b> <span class="dim">(patrz na ekran)</span>`) + (v.turnsLeft > 1 ? ` (tur: ${v.turnsLeft})` : '');
-  $('turnbar').innerHTML = `<div style="padding:6px 12px;font-size:15px">${turnTxt}` +
-    (v.me && !v.me.alive ? '<br><b class="bad">Jesteś martwy</b>' : '') + (v.waitingOn && !v.prompt ? `<br><span class="dim">Czekamy na: ${esc(v.waitingOn)}</span>` : '') +
-    (v.bomb && v.bomb.state === 'burning' ? `<br><b style="color:#ff9d4d">Lont się pali: ${esc(v.bomb.by)}…</b>` : '') + (v.opening ? '<br><b style="color:#ffd166">Rozdanie kart…</b>' : '') + '</div>';
+  $('topbar').innerHTML = v.players.map(p => `<span class="pl ${p.alive ? '' : 'dead'} ${p.cur ? 'cur' : ''}">${esc(p.name)} · ${p.count}</span>`).join('');
+  const turnTxt = v.over ? '' : (v.yourTurn ? '<b class="ok">Twoja tura!</b>' : `Tura: <b>${esc(v.cur)}</b> <span class="dim">(patrz na ekran)</span>`) + (v.turnsLeft > 1 ? ` (dobierz x${v.turnsLeft})` : '');
+  $('turnbar2').innerHTML = turnTxt +
+    (v.me && !v.me.alive ? ' <b class="bad">Jesteś martwy</b>' : '') + (v.waitingOn && !v.prompt ? ` <span class="dim">Czekamy na: ${esc(v.waitingOn)}</span>` : '') +
+    (v.bomb && v.bomb.state === 'burning' ? ` <b style="color:#ff9d4d">Lont się pali: ${esc(v.bomb.by)}…</b>` : '') + (v.opening ? ' <b style="color:#ffd166">Rozdanie kart…</b>' : '');
   if (v.yourTurn && !renderGame.wasMine && navigator.vibrate) navigator.vibrate(200);
   renderGame.wasMine = v.yourTurn;
   $('over').classList.toggle('hide', !v.over);
@@ -274,7 +296,40 @@ function renderGame(){
   $('endBtn').classList.toggle('hide', false);
 
   const hand = v.me ? v.me.hand : [];
-  $('hand').innerHTML = hand.map(c => `<div class="card ${selected.has(c.id) ? 'sel' : ''}" onclick="sel(${c.id})"><img src="/assets/cards/${c.img}.jpg" alt=""><div>${esc(c.n)}</div></div>`).join('');
+  const ANY_TYPES = new Set(['clair','feed','shufflenow']);
+  function singlePlayable(c){
+    if (!v.me || !v.me.alive) return false;
+    if (v.pending) return c.t === 'nope';
+    if (v.prompt || v.opening) return false;
+    if (c.t === 'nope' || c.t === 'zombie' || c.t === 'explode') return false;
+    if (/^(relicA|relicB|relicC|relicD|relicE)$/.test(c.t)) return false;
+    if (/^cat\d$/.test(c.t)) return false;                       // kot sam w sobie: niebieski, czeka na pare
+    if (ANY_TYPES.has(c.t)) return !v.over;                       // karty "w dowolnym momencie"
+    if (c.t === 'clone') { const top = v.discardTop; return v.yourTurn && !!top; }
+    return v.yourTurn;                                            // Pas, Ucieczka, Natarcie, Fala Upiorow, Wizja, Szperacz, Datek, Kopacz Mogil
+  }
+  // reorganizacja reki: jesli sa wybrane 2-3 koty tego samego typu, przesun je obok siebie - czysto wizualne
+  let order = hand.map(c => c.id);
+  const selCatsAll = hand.filter(c => selected.has(c.id) && /^cat\d$/.test(c.t));
+  const catTypeCounts = {}; selCatsAll.forEach(c => { catTypeCounts[c.t] = (catTypeCounts[c.t] || 0) + 1; });
+  const comboType = Object.keys(catTypeCounts).find(t => catTypeCounts[t] >= 2);   // typ kota, ktorego mamy >=2 zaznaczone
+  const selCats = comboType ? selCatsAll.filter(c => c.t === comboType) : selCatsAll;
+  if (selCats.length >= 2) {
+    const ids = selCats.map(c => c.id), rest = order.filter(id => !ids.includes(id));
+    const firstIdx = order.indexOf(ids[0]);
+    const insertAt = Math.min(firstIdx, rest.length);
+    order = rest.slice(0, insertAt).concat(ids).concat(rest.slice(insertAt));
+  }
+  $('hand').innerHTML = order.map(id => hand.find(c => c.id === id)).map(c => {
+    const isSel = selected.has(c.id), isCatCard = /^cat\d$/.test(c.t);
+    let cls = 'card';
+    if (isSel) {
+      cls += ' sel';
+      if (isCatCard) cls += (comboType && c.t === comboType) ? ' yes' : ' maybe';   // czesc dopasowanej pary/trojki: zolty; pojedynczy kot (albo niedopasowany): niebieski
+      else cls += singlePlayable(c) ? ' yes' : ' no';
+    }
+    return `<div class="${cls}" onclick="sel(${c.id})"><img src="/assets/cards/${c.img}.jpg" alt=""><div>${esc(c.n)}</div></div>`;
+  }).join('');
 
   // okno Veto
   const pe = $('pend');

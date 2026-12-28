@@ -224,6 +224,14 @@ const server = http.createServer(async (req, res) => {
     if (begun) { dealt = true; pushPhones('dealt', {}); }
     return json(res, 200, {ok: true});
   }
+  if (u.pathname === '/api/host/reveal' && req.method === 'POST') {   // stol: karta wyladowala w animacji u gracza slot -> telefon moze ja pokazac
+    try {
+      const b = await readBody(req);
+      const s = String(b.slot || '');
+      if (game && SLOTS.includes(s)) { game.revealNext(s); broadcast(); }
+      return json(res, 200, {ok: true});
+    } catch (e) { return json(res, 400, {error: 'bad'}); }
+  }
   if (u.pathname === '/api/host/bot' && req.method === 'POST') {     // AI do lobby (na razie tylko, zeby dalo sie wystartowac)
     try {
       const b = await readBody(req);

@@ -44,7 +44,6 @@ html,body{height:100%;background:#000;overflow:hidden;font-family:"Trebuchet MS"
  <div class="item" data-id="sound">Sound</div>
 </div>
 <div id="msg"></div>
-<div id="hint">↑ ↓ wybór &nbsp; ← → głośność &nbsp; Enter zatwierdź &nbsp; (muzyka startuje po pierwszym klawiszu)</div>
 <script>
 // ---------- menu ----------
 const items=[...document.querySelectorAll('.item')],msg=document.getElementById('msg'),sound=document.querySelector('[data-id=sound]'),playItem=document.querySelector('[data-id=play]');
@@ -85,6 +84,22 @@ addEventListener('keydown',e=>{const id=items[i].dataset.id;
  else return;
  e.preventDefault()});
 items.forEach((e,n)=>{e.onmouseenter=()=>{i=n;render()};e.onclick=act});
+// ---------- kontroler/pilot: dowolny przycisk aktywuje TYLKO Play, bez nawigacji po menu ----------
+let gpPrev={};
+function pollGamepad(){
+ const pads=navigator.getGamepads?navigator.getGamepads():[];
+ for(const gp of pads){
+  if(!gp)continue;
+  const prev=gpPrev[gp.index]||[];
+  gp.buttons.forEach((b,bi)=>{
+   if(b.pressed&&!prev[bi]&&items[i].dataset.id=='play')act();
+  });
+  gpPrev[gp.index]=gp.buttons.map(b=>b.pressed);
+ }
+ requestAnimationFrame(pollGamepad);
+}
+requestAnimationFrame(pollGamepad);
+addEventListener('gamepadconnected',()=>say('Kontroler podłączony: dowolny przycisk uruchamia Play.'));
 // ---------- lobby: QR + lista graczy (czerwony = nie gotowy, zielony = READY) ----------
 let lobbyP={};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

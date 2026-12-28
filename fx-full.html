@@ -223,9 +223,10 @@ const P = (() => {
   if (new URLSearchParams(location.search).get('lobby')) {
     try {
       const x = new XMLHttpRequest(); x.open('GET', '/api/lobby', false); x.send();                       // synchronicznie: P musi byc gotowe przed budowa sceny
-      const L = Object.values(JSON.parse(x.responseText)).filter(Boolean).slice(0, 4);
+      const lob = JSON.parse(x.responseText);
+      const L = Object.keys(lob).filter(s => lob[s]).map(s => Object.assign({slot: s}, lob[s])).slice(0, 4);
       const layouts = {1: [1], 2: [0, 3], 3: [0, 1, 3], 4: [0, 1, 2, 3]};                                // rozmieszczenie przy stole
-      if (L.length) return L.map((d, k) => Object.assign({}, SEATS[layouts[L.length][k]], {n: String(d.name).replace(/[<>&"'`]/g, '').slice(0, 20) || ('Gracz ' + (k + 1)), cat: d.cat || SEATS[layouts[L.length][k]].cat}));
+      if (L.length) return L.map((d, k) => Object.assign({}, SEATS[layouts[L.length][k]], {n: String(d.name).replace(/[<>&"'`]/g, '').slice(0, 20) || ('Gracz ' + (k + 1)), cat: d.cat || SEATS[layouts[L.length][k]].cat, slot: d.slot}));
     } catch (e) {}
   }
   return SEATS;
@@ -765,7 +766,7 @@ async function dealOpening() {
         {transform: T((tx0 + tx) / 2, (ty0 + ty) / 2 - sw * 0.05, (rr + r1) / 2, (sc + landSc) / 2 + 0.1, 360), offset: 0.5},
         {transform: T(tx, ty, r1, landSc, 360)}
       ], {duration: flyC, easing: 'cubic-bezier(.35,.1,.3,1)', fill: 'forwards'});
-      setTimeout(() => { el.remove(); P[i].c++; renderHand(i, true); res(); }, flyC);
+      setTimeout(() => { el.remove(); P[i].c++; renderHand(i, true); if (P[i].slot) fetch('/api/host/reveal', {method: 'POST', body: JSON.stringify({slot: P[i].slot})}).catch(() => {}); res(); }, flyC);
     }, i * stepC);
   })));
   layer.remove();
@@ -774,7 +775,7 @@ async function dealOpening() {
     deckEl: $('deckCard'), count: n, cardsEach: START_CARDS - 1, getTarget: i => $('pl' + i).querySelector('.hand'),
     restHeightPx: landH, stepMs: 110, liftPx: h * 0.1,
     onLaunch: () => { $('deckCard').animate([{transform: 'translateY(0)'}, {transform: 'translateY(2px)', offset: 0.4}, {transform: 'none'}], {duration: 200}); },
-    onLand: (i, c) => { P[i].c = c + 1; renderHand(i, true); }
+    onLand: (i, c) => { P[i].c = c + 1; renderHand(i, true); if (P[i].slot) fetch('/api/host/reveal', {method: 'POST', body: JSON.stringify({slot: P[i].slot})}).catch(() => {}); }
   });
   P.forEach((p, i) => { p.c = START_CARDS; renderHand(i); });
   say('Karty rozdane.');

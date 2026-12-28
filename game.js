@@ -8,6 +8,9 @@ const T = {
   cat2:       {n: 'Kot Pręgus',    cnt: 4, img: 'cat'},
   cat3:       {n: 'Kot Iskra',    cnt: 4, img: 'cat'},
   cat4:       {n: 'Kot Mrok',      cnt: 4, img: 'cat'},
+  cat5:       {n: 'Slifer Niebiański Kot', cnt: 4, img: 'cat-slifer'},
+  cat6:       {n: 'Skrzydlaty Kot Ra', cnt: 4, img: 'cat-ra'},
+  cat7:       {n: 'Catelisk Dręczyciel', cnt: 4, img: 'cat-catelisk'},
   clair:      {n: 'Wróżka',       cnt: 2, any: 1},
   clone:      {n: 'Odbicie',        cnt: 3},
   dig:        {n: 'Szperacz',   cnt: 4},
@@ -16,6 +19,11 @@ const T = {
   feed:       {n: 'Ofiara dla Duchów', cnt: 2, any: 1},
   grave:      {n: 'Kopacz Mogił',    cnt: 1},
   nope:       {n: 'Veto!',           cnt: 5, any: 1},
+  relicA:     {n: 'Lewa Łapa Zakazanego', cnt: 1, img: 'catsodia-left-paw', relic: true},
+  relicB:     {n: 'Prawa Łapa Zakazanego', cnt: 1, img: 'catsodia-right-paw', relic: true},
+  relicC:     {n: 'Tylne Łapy Zakazanego', cnt: 1, img: 'catsodia-hind-paws', relic: true},
+  relicD:     {n: 'Ogon Zakazanego', cnt: 1, img: 'catsodia-tail', relic: true},
+  relicE:     {n: 'Catsodia Zakazany', cnt: 1, img: 'catsodia-forbidden', relic: true},
   see:        {n: 'Wizja x3',   cnt: 4},
   shufflenow: {n: 'Wir',     cnt: 2, any: 1},
   skip:       {n: 'Pas',             cnt: 3},
@@ -23,8 +31,10 @@ const T = {
   zombie:     {n: 'Wskrzeszenie',      cnt: 5}
 };
 const isCat = t => t.startsWith('cat');
+const isRelic = t => !!(T[t] && T[t].relic);
+const RELIC_TYPES = Object.keys(T).filter(isRelic);
 const imgOf = t => T[t].img || t;
-const INVALID_CLONE = new Set(['clone', 'nope', 'zombie', 'explode', 'cat1', 'cat2', 'cat3', 'cat4']);
+const INVALID_CLONE = new Set(['clone', 'nope', 'zombie', 'explode', 'cat1', 'cat2', 'cat3', 'cat4', 'cat5', 'cat6', 'cat7', 'relicA', 'relicB', 'relicC', 'relicD', 'relicE']);
 const WINDOW_MS = 5000;       // okno na Veto
 const PROMPT_MS = 90000;      // limit czasu na decyzję
 const START_CARDS = 5;        // + 1 Wskrzeszenie
@@ -55,7 +65,7 @@ function createGame(entries, onChange, opts) {
   for (const t in T) { if (t === 'explode' || t === 'zombie') continue; for (let i = 0; i < T[t].cnt; i++) pool.push(mk(t)); }
   shuffle(pool);
   const zombies = []; for (let i = 0; i < T.zombie.cnt; i++) zombies.push(mk('zombie'));
-  g.players = entries.map(e => ({slot: e.slot, name: e.name, hand: [], alive: true}));
+  g.players = entries.map(e => ({slot: e.slot, name: e.name, hand: [], alive: true, revealed: 0}));
   g.players.forEach(p => { p.hand.push(zombies.pop()); for (let k = 0; k < START_CARDS; k++) p.hand.push(pool.pop()); });
   g.deck = pool.concat(zombies);
   for (let i = 0; i < Math.min(g.players.length - 1, T.explode.cnt); i++) g.deck.push(mk('explode'));
@@ -70,7 +80,9 @@ function createGame(entries, onChange, opts) {
   const openingMs = K.openingMs != null ? K.openingMs : 1900 + dealMs + 900;
   if (openingMs > 0) {
     g.busy = true; g.opening = true;
-    g.openT = setTimeout(() => { g.busy = false; g.opening = false; changed(); }, openingMs);
+    g.openT = setTimeout(() => { g.busy = false; g.opening = false; g.players.forEach(p => { p.revealed = p.hand.length; }); changed(); }, openingMs);
+  } else {
+    g.players.forEach(p => { p.revealed = p.hand.length; });   // brak animacji hosta (np. testy): karty od razu widoczne
   }
 
   // ---------- decyzje graczy ----------
@@ -113,6 +125,11 @@ function createGame(entries, onChange, opts) {
     const l = living();
     if (l.length === 1 && !g.over) { g.over = true; g.winner = l[0].name; log(`Koniec gry! Wygrywa ${l[0].name}.`); }
     return g.over;
+  }
+  function checkRelicWin(p) {
+    if (g.over || !p.alive) return;
+    const have = new Set(p.hand.filter(c => isRelic(c.t)).map(c => c.t));
+    if (RELIC_TYPES.every(t => have.has(t))) { g.over = true; g.winner = p.name; log(`${p.name} zebrał wszystkie części Catsodii! Koniec gry! Wygrywa ${p.name}.`); }
   }
   function advance(n) {
     if (g.over) return;
@@ -177,7 +194,7 @@ function createGame(entries, onChange, opts) {
     if (!g.deck.length) { log('Talia jest pusta.'); return; }
     const c = g.deck.shift();
     if (c.t === 'explode') await handleExplode(p, c);
-    else { p.hand.push(c); log(`${p.name} dobiera kartę.`); }
+    else { p.hand.push(c); log(`${p.name} dobiera kartę.`); checkRelicWin(p); }
   }
 
   // ---------- okno Veto ----------
@@ -215,11 +232,12 @@ function createGame(entries, onChange, opts) {
       case 'shufflenow': shuffle(g.deck); g.shuffleSeq++; log('Talia przetasowana.'); break;
       case 'favor': {
         const t = await pickOpp(p, true, 'Od kogo chcesz kartę?'); if (!t) break;
-        const c = pickRandom(t.hand); p.hand.push(c); log(`${t.name} oddaje ${p.name} kartę.`); break; }
+        const c = pickRandom(t.hand); p.hand.push(c); log(`${t.name} oddaje ${p.name} kartę.`); checkRelicWin(p); break; }
       case 'feed': {
         const d = dead();
         const target = d.length === 1 ? d[0] : await ask(p, 'Którego martwego nakarmić?', d.map(x => ({label: x.name, value: x})));
         g.players.filter(x => x !== p && x.alive && x.hand.length).forEach(x => { target.hand.push(pickRandom(x.hand)); log(`${x.name} daje kartę graczowi ${target.name}.`); });
+        checkRelicWin(target);
         break; }
       case 'grave': {
         let n = 0;
@@ -275,6 +293,7 @@ function createGame(entries, onChange, opts) {
       if (type === 'zombie') return err('Wskrzeszenie zagrywasz tylko zamiast wybuchu, po dobraniu Lontu.');
       if (type === 'explode') return err('Lontu nie da się zagrać.');
       if (isCat(type)) return err('Kot sam nic nie robi. Zaznacz parę lub trójkę takich samych.');
+      if (isRelic(type)) return err('Ta karta sama w sobie nic nie robi. Zbierz wszystkie 5 części Catsodii, żeby wygrać.');
       if (type === 'clone') {
         if (!isTurn) return err('Odbicie zagrywasz tylko w swojej turze.');
         const top = g.discard[g.discard.length - 1]; const base = top && (top.eff || top.t);
@@ -300,12 +319,12 @@ function createGame(entries, onChange, opts) {
     log(`${p.name} zagrywa kombo ${n}x ${T[t].n}`);
     queue(`kombo ${n}x ${T[t].n}`, p, async () => {
       const tgt = await pickOpp(p, true, n === 2 ? 'Od kogo ukraść losową kartę?' : 'Od kogo chcesz wziąć nazwaną kartę?'); if (!tgt) return;
-      if (n === 2) { const c = pickRandom(tgt.hand); p.hand.push(c); log(`${p.name} kradnie losową kartę od ${tgt.name}.`); }
+      if (n === 2) { const c = pickRandom(tgt.hand); p.hand.push(c); log(`${p.name} kradnie losową kartę od ${tgt.name}.`); checkRelicWin(p); }
       else {
         const want = await ask(p, 'Nazwij kartę', Object.keys(T).filter(x => x !== 'explode').map(x => ({label: T[x].n, value: x})));
         const k = tgt.hand.findIndex(c => c.t === want);
         if (k < 0) log(`${tgt.name} nie ma karty ${T[want].n}. ${p.name} nic nie dostaje.`);
-        else { p.hand.push(tgt.hand.splice(k, 1)[0]); log(`${tgt.name} oddaje ${p.name} kartę: ${T[want].n}.`); }
+        else { p.hand.push(tgt.hand.splice(k, 1)[0]); log(`${tgt.name} oddaje ${p.name} kartę: ${T[want].n}.`); checkRelicWin(p); }
       }
     });
     changed();
@@ -338,7 +357,7 @@ function createGame(entries, onChange, opts) {
     const cur = g.players[g.cur];
     return {
       game: true, over: g.over, winner: g.winner,
-      me: me ? {name: me.name, alive: me.alive, hand: me.hand.map(c => ({id: c.id, t: c.t, n: cn(c), img: imgOf(c.t)}))} : null,
+      me: me ? {name: me.name, alive: me.alive, hand: me.hand.slice(0, g.opening ? me.revealed : me.hand.length).map(c => ({id: c.id, t: c.t, n: cn(c), img: imgOf(c.t)}))} : null,
       players: g.players.map((p, i) => ({name: p.name, count: p.hand.length, alive: p.alive, cur: i === g.cur && !g.over})),
       deckCount: g.deck.length, discardCount: g.discard.length,
       discardTop: top ? {n: top.eff ? `${cn(top)} (jako ${T[top.eff].n})` : cn(top), img: imgOf(top.t)} : null,
@@ -351,8 +370,14 @@ function createGame(entries, onChange, opts) {
     };
   }
   function destroy() { if (g.pending) clearTimeout(g.pending.t); if (g.prompt) clearTimeout(g.prompt.t); g.over = true; g.destroyed = true; clearTimeout(g.openT); }
+  function revealNext(slot) {     // host (TV): karta "wylądowała" w animacji rozdania, telefon moze ja juz pokazac
+    const p = g.players.find(x => x.slot === slot);
+    if (!p || !g.opening) return;
+    p.revealed = Math.min(p.hand.length, p.revealed + 1);
+    changed();
+  }
 
-  return {act, viewFor, destroy, state: g};
+  return {act, viewFor, destroy, revealNext, state: g};
 }
 
 module.exports = {createGame, T};
