@@ -223,8 +223,9 @@ const server = http.createServer(async (req, res) => {
     const nr = entries.filter(e => !e.ready);
     if (nr.length) return json(res, 409, {error: 'Nie są gotowi: ' + nr.map(e => e.name).join(', ') + '.'});
     if (game) game.destroy();
-    game = createGame(entries, broadcast); begun = true; dealt = false;
-    console.log('[begin] ' + entries.map(e => e.name).join(', '));
+    const test = u.searchParams.get('test') === '1';   // tryb testowy: kazdy dostaje Wir (shuffle), zawsze zaczyna "Twoja stara"
+    game = createGame(entries, broadcast, test ? {testHand: ['shufflenow'], testFirst: 'Twoja stara'} : undefined); begun = true; dealt = false;
+    console.log('[begin] ' + entries.map(e => e.name).join(', ') + (test ? ' (test)' : ''));
     pushPhones('begin', {}); broadcast();
     return json(res, 200, {ok: true});
   }

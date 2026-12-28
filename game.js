@@ -65,12 +65,17 @@ function createGame(entries, onChange, opts) {
   shuffle(pool);
   const zombies = []; for (let i = 0; i < T.zombie.cnt; i++) zombies.push(mk('zombie'));
   g.players = entries.map(e => ({slot: e.slot, name: e.name, hand: [], alive: true, revealed: 0}));
-  g.players.forEach(p => { p.hand.push(zombies.pop()); for (let k = 0; k < START_CARDS; k++) p.hand.push(pool.pop()); });
-  g.deck = pool.concat(zombies);
+  if (K.testHand) {
+    g.players.forEach(p => { p.hand.push(mk('zombie')); K.testHand.forEach(t => p.hand.push(mk(t))); });
+    g.deck = pool;
+  } else {
+    g.players.forEach(p => { p.hand.push(zombies.pop()); for (let k = 0; k < START_CARDS; k++) p.hand.push(pool.pop()); });
+    g.deck = pool.concat(zombies);
+  }
   for (let i = 0; i < Math.min(g.players.length - 1, T.explode.cnt); i++) g.deck.push(mk('explode'));
   shuffle(g.deck);
   g.shuffleSeq = 1;                     // pierwsze tasowanie przy starcie partii
-  g.cur = Math.floor(Math.random() * g.players.length);
+  g.cur = K.testFirst != null ? Math.max(0, g.players.findIndex(p => p.name === K.testFirst)) : Math.floor(Math.random() * g.players.length);
   log(`Gra rozpoczęta. Zaczyna ${g.players[g.cur].name}.`);
   // otwarcie partii: ekran stołu tasuje talię i rozdaje karty; na ten czas gra jest zablokowana.
   // opts.openingMs ustawiony na liczbe (>=0): zegar zapasowy jak dawniej (testy). Bez niego: czeka w pelni na TV (revealNext / host.dealt).
@@ -360,7 +365,7 @@ function createGame(entries, onChange, opts) {
       deckCount: g.deck.length, discardCount: g.discard.length,
       discardTop: top ? {n: top.eff ? `${cn(top)} (jako ${T[top.eff].n})` : cn(top), img: imgOf(top.t)} : null,
       lastPlay: g.lastPlay, shuffleSeq: g.shuffleSeq, opening: !!g.opening, cur: cur.name, turnsLeft: g.turnsLeft, yourTurn: !!me && me === cur && me.alive && !g.over,
-      pending: g.pending ? {label: g.pending.label, by: g.pending.by, nopes: g.pending.nopes, active: g.pending.nopes % 2 === 0, msLeft: Math.max(0, g.pending.endsAt - Date.now())} : null,
+      pending: g.pending ? {label: g.pending.label, by: g.pending.by, nopes: g.pending.nopes, active: g.pending.nopes % 2 === 0, msLeft: Math.max(0, g.pending.endsAt - Date.now()), lastPlay: g.lastPlay} : null,
       prompt: g.prompt && me && g.prompt.slot === me.slot ? {...g.prompt.data, msLeft: Math.max(0, g.prompt.endsAt - Date.now())} : null,
       waitingOn: g.prompt ? g.players.find(p => p.slot === g.prompt.slot).name : null,
       bomb: g.bomb ? {by: g.bomb.by, seq: g.bomb.seq, state: g.bomb.state, introMs: g.bomb.introMs, fuseMs: g.bomb.fuseMs, msLeft: Math.max(0, g.bomb.endsAt - Date.now()), explodeMs: K.explodeMs, defuseMs: K.defuseMs} : null,

@@ -35,9 +35,9 @@ button:disabled{opacity:.4}
 .catopt b{display:block;margin-top:4px}
 #myCat{width:120px;height:120px;object-fit:contain;display:block;margin:0 auto 8px}
 #deckPreview{display:flex;flex-direction:column;align-items:center;gap:6px;margin:10px 0}
-#deckStack{position:relative;width:84px;height:118px}
-#deckStack .c{position:absolute;inset:0;border-radius:7px;background:url(/assets/cards/back.jpg) center/cover;border:2px solid #7a6aa8;box-shadow:0 3px 8px #0006}
-#deckCount{font-size:13px;color:#9b93b3}
+#lobbyDeckStack{position:relative;width:84px;height:118px}
+#lobbyDeckStack .c{position:absolute;inset:0;border-radius:7px;background:url(/assets/cards/back.jpg) center/cover;border:2px solid #7a6aa8;box-shadow:0 3px 8px #0006}
+#lobbyDeckCount{font-size:13px;color:#9b93b3}
 #over{margin:10px 12px;padding:12px;background:#2e8b57;border-radius:8px;text-align:center;font-size:18px}
 #rotate{background:#2a1f0d;color:#f0e6c8;min-height:100vh;min-height:100dvh}
 #rotatewrap{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:80vh;text-align:center;padding:20px}
@@ -53,7 +53,7 @@ button:disabled{opacity:.4}
 #gearMenu{position:fixed;top:56px;right:10px;z-index:8;background:#2a2240;border:1px solid #7a6aa8;border-radius:10px;padding:8px;min-width:160px;display:none;box-shadow:0 6px 24px #0008}
 #gearMenu.open{display:block}
 #gearMenu button{margin:4px 0}
-/* ---------- gra: pelny landscape, karty w jednym rzedzie, akcje nad nimi ---------- */
+/* ---------- gra: pelny landscape. gora: scena (puste miejsce / zagrywana karta / Veto). dol: talia+Dobierz (lewo), podglad+Zagraj karte (prawo), reka na samym dole ---------- */
 #game{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;color:#f0e6c8;
   background:#2a1f0d;background-image:
     repeating-linear-gradient(45deg,rgba(255,215,120,.05) 0 2px,transparent 2px 14px),
@@ -62,22 +62,36 @@ button:disabled{opacity:.4}
 #game .dim{color:#c9b98a}
 #game .ok{color:#8fe3a0}
 #game .bad{color:#ff9b9b}
-#topbar{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:6px 54px 4px 10px;overflow-x:auto;white-space:nowrap}
-#over{margin:4px 10px;flex:0 0 auto;background:#3d2e0f;border:1px solid #ffd166;border-radius:8px;padding:8px;text-align:center}
-#pend{margin:2px 10px;padding:4px 8px;border-radius:6px;background:#4a3b12;color:#ffd166;font-size:12px;flex:0 0 auto}
-#actions{flex:0 0 auto;display:flex;gap:10px;padding:6px 10px}
-#actions button{margin:2px 0;font-size:15px;padding:11px;background:linear-gradient(#3a2d12,#20170a);border:1px solid #ffd16655;color:#ffd166;border-radius:10px;box-shadow:inset 0 1px 0 #ffe9a655,0 2px 6px #0007;font-weight:600;letter-spacing:.03em}
-#actions button:active{transform:translateY(1px);box-shadow:inset 0 1px 0 #ffe9a655,0 1px 3px #0007}
-#gerr{flex:0 0 auto;min-height:16px;padding:0 10px;font-size:13px}
-#handWrap{flex:1 1 auto;display:flex;align-items:flex-end;padding:4px 8px 8px;overflow-x:auto;overflow-y:hidden;min-height:0}
-#hand{display:flex;gap:4px;margin:0 auto;height:100%;align-items:flex-end}
+#scene{flex:1 1 auto;display:flex;align-items:center;justify-content:center;min-height:0;position:relative}
+#over{background:#3d2e0f;border:1px solid #ffd166;border-radius:8px;padding:10px 16px;text-align:center}
+#pendCard{display:flex;flex-direction:column;align-items:center;gap:6px}
+#pendCard img{width:clamp(70px,16vw,140px);aspect-ratio:5/7;object-fit:cover;border-radius:8px;box-shadow:0 0 18px #ffd16688;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
+#pendCard .lbl{font-size:13px;text-align:center}
+#pendCard button{width:auto;padding:8px 18px}
+#bottomBar{flex:0 0 auto;display:flex;align-items:flex-end;gap:10px;padding:4px 10px 6px}
+#deckCol{display:flex;flex-direction:column;align-items:center;gap:4px;flex:0 0 auto}
+#deckStack{position:relative;width:clamp(44px,13vw,80px);aspect-ratio:5/7}
+#deckStack .c{position:absolute;inset:0;border-radius:6px;background:url(/assets/cards/back.jpg) center/cover;border:1px solid #7a6aa8;box-shadow:0 2px 6px #0006}
+#deckCount{font-size:10px;color:#c9b98a}
+#drawBtn{width:clamp(44px,13vw,80px);margin:2px 0 0;font-size:13px;padding:8px 4px}
+#handWrap{flex:1 1 auto;display:flex;align-items:flex-end;padding:6px 4px;overflow-x:auto;overflow-y:visible;min-height:0}
+#hand{display:flex;gap:4px;margin:0 auto;height:100%;align-items:flex-end;padding-top:26%}
+#playCol{display:flex;flex-direction:column;align-items:center;gap:4px;flex:0 0 auto}
+#playPreview{width:clamp(44px,13vw,80px);aspect-ratio:5/7;border-radius:6px;border:1px dashed #ffd16666;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#playPreview img{width:100%;height:100%;object-fit:cover;display:block}
+#playBtn{width:clamp(44px,13vw,80px);margin:2px 0 0;font-size:13px;padding:8px 4px}
+#gerr{flex:0 0 auto;min-height:14px;padding:0 10px;font-size:12px;text-align:center}
+#handWrap .card{overflow:visible}
 .card{flex:0 0 auto;width:clamp(44px,13vw,110px);background:transparent;border:2px solid transparent;border-radius:7px;padding:0;text-align:center;font-size:9px;transition:transform .15s;align-self:flex-end;height:92%}
-.card img{width:100%;aspect-ratio:5/7;object-fit:cover;border-radius:5px;display:block}
+.card img{width:100%;aspect-ratio:5/7;object-fit:cover;border-radius:5px;display:block;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
 .card div{display:none}
-.card div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.card.sel{transform:translateY(-18%)}
+.card.sel{transform:translateY(-26%)}
 .card.sel.no,.card.sel.maybe{border-color:#3b8bff;box-shadow:0 0 8px #3b8bff88}
 .card.sel.yes{border-color:#ffd166;box-shadow:0 0 8px #ffd16688}
+/* ---------- podglad karty na caly ekran (przytrzymanie palca) ---------- */
+#zoomView{position:fixed;inset:0;background:#000d;z-index:30;display:none;align-items:center;justify-content:center}
+#zoomView.show{display:flex}
+#zoomView img{max-width:92vw;max-height:92vh;border-radius:14px;box-shadow:0 0 40px #000a;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
 </style>
 </head>
 <body>
@@ -97,7 +111,7 @@ button:disabled{opacity:.4}
   <img id="myCat" class="blink" alt="">
   <div style="text-align:center">Jesteś w lobby jako <b id="me"></b>.</div>
   <div class="dim" style="margin:8px 0">Kliknij Ready. Gdy wszyscy są gotowi, ktokolwiek klika „Start gry”.</div>
-  <div id="deckPreview"><div id="deckStack"></div><div id="deckCount"></div></div>
+  <div id="deckPreview"><div id="lobbyDeckStack"></div><div id="lobbyDeckCount"></div></div>
   <button id="readyBtn" onclick="toggleReady()">Ready</button>
   <button onclick="startGame()">Start gry</button>
   <button class="red" onclick="leave()">Wyjdź z lobby</button>
@@ -122,15 +136,25 @@ button:disabled{opacity:.4}
     <button onclick="goFullscreen()">Pełny ekran</button>
     <button onclick="toggleGear()">Zamknij</button>
   </div>
-  <div id="over" class="hide"></div>
-  <div id="pend" class="hide"></div>
-  <div id="actions">
-    <button id="drawBtn" onclick="drawEnd()">Dobierz</button>
-    <button id="playBtn" onclick="playSel()">Zagraj kartę</button>
+  <div id="scene">
+    <div id="over" class="hide"></div>
+    <div id="pendCard" class="hide"></div>
   </div>
   <div id="gerr"></div>
-  <div id="handWrap"><div id="hand"></div></div>
+  <div id="bottomBar">
+    <div id="deckCol">
+      <div id="deckStack"></div>
+      <div id="deckCount"></div>
+      <button id="drawBtn" onclick="drawEnd()">Dobierz</button>
+    </div>
+    <div id="handWrap"><div id="hand"></div></div>
+    <div id="playCol">
+      <div id="playPreview"></div>
+      <button id="playBtn" onclick="playSel()">Zagraj kartę</button>
+    </div>
+  </div>
 </div>
+<div id="zoomView" onclick="closeZoom()"><img id="zoomImg" alt=""></div>
 <div id="modal"><div class="in" id="modalin"></div></div>
 
 <script>
@@ -260,9 +284,9 @@ function openEvents(){
 // lista przy stole (lobby)
 function deckSizeFor(n){ if (n<2) return 0; const pool=69, zombieCnt=5, startCards=5, explodeCnt=4; return (pool-n*startCards)+(zombieCnt-n)+Math.min(n-1,explodeCnt); }
 function drawDeckPreview(nPlayers){
-  const n=deckSizeFor(nPlayers), stack=$('deckStack'), layers=Math.max(1,Math.min(5,Math.ceil(n/14)));
+  const n=deckSizeFor(nPlayers), stack=$('lobbyDeckStack'), layers=Math.max(1,Math.min(5,Math.ceil(n/14)));
   stack.innerHTML=Array.from({length:layers},(_,k)=>`<div class="c" style="transform:translate(${k*2}px,${-k*2}px)"></div>`).join('');
-  $('deckCount').textContent = n>0 ? `Talia: ${n} kart` : '';
+  $('lobbyDeckCount').textContent = n>0 ? `Talia: ${n} kart` : '';
 }
 function drawWho(p){
   const rows = Object.keys(p).map((s, i) => {
@@ -288,8 +312,11 @@ function renderGame(){
   if (!v || !v.game) return;
   if (v.yourTurn && !renderGame.wasMine && navigator.vibrate) navigator.vibrate(200);
   renderGame.wasMine = v.yourTurn;
-  $('over').classList.toggle('hide', !v.over);
-  if (v.over) $('over').textContent = `Koniec gry! Wygrywa ${v.winner}.`;
+
+  // talia na dole: 1:1 z liczba kart w decku (tyle samo co na TV)
+  const dn = v.deckCount || 0, dstack = $('deckStack'), dlayers = Math.max(1, Math.min(5, Math.ceil(dn / 14)));
+  dstack.innerHTML = Array.from({length: dn > 0 ? dlayers : 0}, (_, k) => `<div class="c" style="transform:translate(${k * 2}px,${-k * 2}px)"></div>`).join('');
+  $('deckCount').textContent = dn;
 
   const hand = v.me ? v.me.hand : [];
   const ANY_TYPES = new Set(['clair','feed','shufflenow']);
@@ -299,14 +326,14 @@ function renderGame(){
     if (v.prompt || v.opening) return false;
     if (c.t === 'nope' || c.t === 'zombie' || c.t === 'explode') return false;
     if (/^(relicA|relicB|relicC|relicD|relicE)$/.test(c.t)) return false;
-    if (/^cat\d$/.test(c.t)) return false;                       // kot sam w sobie: niebieski, czeka na pare
+    if (/^cat\d+$/.test(c.t)) return false;                      // kot sam w sobie: niebieski, czeka na pare
     if (ANY_TYPES.has(c.t)) return !v.over;                       // karty "w dowolnym momencie"
     if (c.t === 'clone') { const top = v.discardTop; return v.yourTurn && !!top; }
     return v.yourTurn;                                            // Pas, Ucieczka, Natarcie, Fala Upiorow, Wizja, Szperacz, Datek, Kopacz Mogil
   }
   // reorganizacja reki: jesli sa wybrane 2-3 koty tego samego typu, przesun je obok siebie - czysto wizualne
   let order = hand.map(c => c.id);
-  const selCatsAll = hand.filter(c => selected.has(c.id) && /^cat\d$/.test(c.t));
+  const selCatsAll = hand.filter(c => selected.has(c.id) && /^cat\d+$/.test(c.t));
   const catTypeCounts = {}; selCatsAll.forEach(c => { catTypeCounts[c.t] = (catTypeCounts[c.t] || 0) + 1; });
   const comboType = Object.keys(catTypeCounts).find(t => catTypeCounts[t] >= 2);   // typ kota, ktorego mamy >=2 zaznaczone
   const selCats = comboType ? selCatsAll.filter(c => c.t === comboType) : selCatsAll;
@@ -316,33 +343,48 @@ function renderGame(){
     const insertAt = Math.min(firstIdx, rest.length);
     order = rest.slice(0, insertAt).concat(ids).concat(rest.slice(insertAt));
   }
-  $('hand').innerHTML = order.map(id => hand.find(c => c.id === id)).map(c => {
-    const isSel = selected.has(c.id), isCatCard = /^cat\d$/.test(c.t);
+  const orderedCards = order.map(id => hand.find(c => c.id === id));
+  $('hand').innerHTML = orderedCards.map(c => {
+    const isSel = selected.has(c.id), isCatCard = /^cat\d+$/.test(c.t);
     let cls = 'card';
     if (isSel) {
       cls += ' sel';
       if (isCatCard) cls += (comboType && c.t === comboType) ? ' yes' : ' maybe';   // czesc dopasowanej pary/trojki: zolty; pojedynczy kot (albo niedopasowany): niebieski
       else cls += singlePlayable(c) ? ' yes' : ' no';
     }
-    return `<div class="${cls}" onclick="sel(${c.id})"><img src="/assets/cards/${c.img}.jpg" alt=""><div>${esc(c.n)}</div></div>`;
+    return `<div class="${cls}" data-id="${c.id}" data-img="/assets/cards/${c.img}.jpg" onclick="sel(${c.id})"><img src="/assets/cards/${c.img}.jpg" alt=""><div>${esc(c.n)}</div></div>`;
   }).join('');
+  attachLongPress();
 
-  // okno Veto
-  const pe = $('pend');
+  // podglad karty do zagrania (pusty, chyba ze cos zaznaczone)
+  const selectedCards = hand.filter(c => selected.has(c.id));
+  if (selectedCards.length) {
+    $('playPreview').innerHTML = `<img src="/assets/cards/${selectedCards[selectedCards.length - 1].img}.jpg" alt="">`;
+  } else $('playPreview').innerHTML = '';
+
+  // scena: koniec gry, albo karta aktualnie w oknie Veto (zeby bylo widac ze to nie koniec tury), albo pusto
   clearInterval(pendTimer);
-  if (v.pending) {
-    const hasNope = hand.find(c => c.t === 'nope');
+  if (v.over) {
+    $('over').classList.remove('hide'); $('over').textContent = `Koniec gry! Wygrywa ${v.winner}.`;
+    $('pendCard').classList.add('hide');
+  } else if (v.pending && v.pending.lastPlay) {
+    $('over').classList.add('hide');
+    const hasNope = hand.find(c => c.t === 'nope'), lp = v.pending.lastPlay;
+    const pc = $('pendCard'); pc.classList.remove('hide');
     const upd = () => {
       const left = Math.max(0, v.pending.msLeft - (Date.now() - v.recvAt));
-      pe.innerHTML = `${esc(v.pending.by)}: <b>${esc(v.pending.label)}</b> - ${v.pending.active ? 'aktywna' : '<span class="bad">ZABLOKOWANA</span>'} (${(left / 1000).toFixed(1)} s)` +
-        (hasNope && v.me.alive ? `<button onclick="vetoNow(${hasNope.id})" style="margin-top:6px">Zagraj Veto!</button>` : '');
+      pc.innerHTML = `<img src="/assets/cards/${lp.img}.jpg" alt="" data-img="/assets/cards/${lp.img}.jpg" draggable="false" oncontextmenu="return false" ontouchstart="zoomStart(this)" ontouchend="zoomEnd()" onmousedown="zoomStart(this)" onmouseup="zoomEnd()">` +
+        `<div class="lbl">${esc(v.pending.by)}: <b>${esc(v.pending.label)}</b><br>${v.pending.active ? 'aktywna - ' + (left / 1000).toFixed(1) + ' s' : '<span class="bad">ZABLOKOWANA</span>'}</div>` +
+        (hasNope && v.me.alive && v.pending.active ? `<button onclick="vetoNow(${hasNope.id})">Zagraj Veto!</button>` : '');
     };
     v.recvAt = v.recvAt || Date.now();
-    pe.classList.remove('hide'); upd(); pendTimer = setInterval(upd, 200);
-  } else pe.classList.add('hide');
+    upd(); pendTimer = setInterval(upd, 200);
+  } else {
+    $('over').classList.add('hide');
+    $('pendCard').classList.add('hide');
+  }
 
   $('drawBtn').disabled = !(v.yourTurn && !v.pending && !v.prompt && !v.over && !v.opening);
-  const selectedCards = hand.filter(c => selected.has(c.id));
   const selPlayable = selectedCards.length > 0 && (
     selectedCards.length === 1 ? singlePlayable(selectedCards[0]) :
     (comboType && selCats.length === selectedCards.length && selCats.length >= 2)
@@ -354,6 +396,23 @@ function renderGame(){
   else { lastPromptId = 0; $('modal').style.display = 'none'; }
 }
 function sel(id){ if (selected.has(id)) selected.delete(id); else selected.add(id); renderGame(); }
+// ---------- podglad karty na caly ekran: przytrzymanie palca na karcie w rece ----------
+let longPressTimer = null, longPressFired = false;
+function attachLongPress(){
+  document.querySelectorAll('#hand .card').forEach(el => {
+    el.querySelectorAll('img').forEach(img => { img.draggable = false; img.oncontextmenu = e => e.preventDefault(); });
+    el.oncontextmenu = e => e.preventDefault();
+    const start = e => { longPressFired = false; longPressTimer = setTimeout(() => { longPressFired = true; openZoom(el.dataset.img); }, 380); };
+    const cancel = () => clearTimeout(longPressTimer);
+    el.addEventListener('touchstart', start, {passive: true}); el.addEventListener('touchend', cancel); el.addEventListener('touchmove', cancel);
+    el.addEventListener('mousedown', start); el.addEventListener('mouseup', cancel); el.addEventListener('mouseleave', cancel);
+    const origOnclick = el.onclick; el.onclick = e => { if (longPressFired) { longPressFired = false; return; } if (origOnclick) origOnclick.call(el, e); };
+  });
+}
+function openZoom(src){ $('zoomImg').src = src; $('zoomView').classList.add('show'); }
+function closeZoom(){ $('zoomView').classList.remove('show'); }
+function zoomStart(img){ longPressTimer = setTimeout(() => openZoom(img.dataset.img), 380); }
+function zoomEnd(){ clearTimeout(longPressTimer); }
 async function playSel(){
   if (!selected.size){ err('Zaznacz kartę.'); return; }
   const r = await post('/api/act', {token, type:'play', ids:[...selected]});
