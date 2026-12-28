@@ -498,6 +498,7 @@ function placeBomb(player) {
 // ---------- tura i Skip z oknem NOPE ----------
 const NOPE_IDX = P.length - 1, sleep = ms => new Promise(r => setTimeout(r, ms));
 function playDealSfx() { try { const a = new Audio('/assets/sfx/carddeal.mp3'); a.volume = 0.7; a.play().catch(() => {}); } catch (e) {} }
+function playSfx(name, vol) { try { const a = new Audio(`/assets/sfx/${name}.mp3`); a.volume = vol == null ? 0.7 : vol; a.play().catch(() => {}); return a; } catch (e) {} }
 let turn = 0, dir = 1, dirDeg = 0;                // dir 1 = w prawo (Damian, Aga, Agusia, Mordeczka), -1 = w lewo
 // reflektor w kolorze ramki awatara gracza (od lewej: zielony, niebieski, zolty, zielony); reszta sceny zachowuje swoje kolory
 const PCOL = P.map(p => p.col), hexRgb = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16));
@@ -538,7 +539,9 @@ function announceTurn(i, label) {
     const hdx = (st.left + st.width / 2) - (hr.left + hr.width / 2), hty = st.top + cy + D * s / 2 + hr.height * s / 2 - D * s * 0.2, hdy = hty - (hr.top + hr.height / 2);
     const handFrom = {translate: '0px 0px', rotate: '0deg', scale: '1'}, handTo = {translate: `${hdx}px ${hdy}px`, rotate: `${-P[i].r}deg`, scale: String(s)};
     sp.style.opacity = 0.18;
+    playSfx('lightswitch');
     hand.animate([handFrom, handTo], {duration: 700, easing: 'cubic-bezier(.3,1.35,.5,1)', fill: 'forwards'});
+    playSfx('catswoosh');
     await fly.animate([{transform: 'none'}, {transform: tf}], {duration: 700, easing: 'cubic-bezier(.3,1.35,.5,1)', fill: 'forwards'}).finished;
     cancelAnimationFrame(spotRaf); spotPos = {x: 672, by: (hty + hr.height * s / 2 - st.top) / k + 8, w: 170, col: hexRgb(PCOL[i])}; setSpot(spotPos);   // reflektor zaswieca sie nad awatarem na srodku
     sp.style.opacity = 1; sp.animate([{opacity: 0}, {opacity: 1, offset: 0.15}, {opacity: 0.25, offset: 0.27}, {opacity: 1, offset: 0.42}, {opacity: 0.55, offset: 0.52}, {opacity: 1}], {duration: 560});
@@ -660,7 +663,7 @@ function resetTable() {
 }
 addEventListener('resize', layoutSlabs);
 // ---------- intro: czarny ekran, otwierajace sie kolo (3 s) ----------
-const INTRO = {hold: 150, open1: 400, squeeze: 150, open2: 800, a: 0.45, b: 0.40};   // suma = 1500 ms
+const INTRO = {hold: 150, open1: 2000};   // czarny ekran trzyma sie 150ms, potem kolo plynnie otwiera sie w 2s
 let introRaf = 0;
 function introReveal() {
   let _res; const _p = new Promise(r => { _res = r; });
@@ -670,15 +673,14 @@ function introReveal() {
   document.body.appendChild(cv);
   const dpr = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
   const ctx = cv.getContext('2d'), Rmax = Math.hypot(w, h) / 2 + 8;
-  const eo = x => 1 - Math.pow(1 - x, 3), ei = x => x * x * x, eio = x => x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
-  const T1 = INTRO.hold, T2 = T1 + INTRO.open1, T3 = T2 + INTRO.squeeze, T4 = T3 + INTRO.open2, A = INTRO.a * Rmax, B = INTRO.b * Rmax;
+  const eo = x => 1 - Math.pow(1 - x, 3);
+  const T1 = INTRO.hold, T2 = T1 + INTRO.open1;
   const t0 = performance.now();
+  let soundPlayed = false;
   const step = now => {
     const ms = now - t0; let r;
     if (ms < T1) r = 0;
-    else if (ms < T2) r = A * eo((ms - T1) / INTRO.open1);
-    else if (ms < T3) r = A + (B - A) * eio((ms - T2) / INTRO.squeeze);
-    else if (ms < T4) r = B + (Rmax - B) * ei((ms - T3) / INTRO.open2);
+    else if (ms < T2) { if (!soundPlayed) { soundPlayed = true; playSfx('introswoosh'); } r = Rmax * eo((ms - T1) / INTRO.open1); }
     else { cv.remove(); introRaf = 0; _res(); return; }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, w, h); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
     if (r > 0.5) { ctx.globalCompositeOperation = 'destination-out'; ctx.beginPath(); ctx.arc(w / 2, h / 2, r, 0, Math.PI * 2); ctx.fill(); }
