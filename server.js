@@ -56,6 +56,18 @@ function broadcast() {                               // wyślij aktualny stan gr
   SLOTS.forEach(s => phones[s].forEach(r => sse(r, 'view', game.viewFor(s))));
   const table = game.viewFor(null);
   watchers.forEach(r => sse(r, 'table', table));
+  botAutoPlay();
+}
+let botTimer = null;
+function botAutoPlay() {                             // AI w lobby/grze: nigdy nie zagrywa kart, tylko dobiera, zeby jego tura kiedykolwiek sie skonczyla
+  clearTimeout(botTimer);
+  if (!game || game.state.over) return;
+  const cur = game.state.players[game.state.cur];
+  if (!cur || !cur.alive) return;
+  const lb = lobby[cur.slot];
+  if (!lb || !lb.bot) return;
+  if (game.state.pending || game.state.prompt || game.state.busy) return;   // czeka na Veto/decyzje/Lont, nie przerywaj
+  botTimer = setTimeout(() => { if (game && !game.state.over) { game.act(cur.slot, {type: 'draw'}); } }, 900 + Math.random() * 500);
 }
 
 function readBody(req) {
@@ -219,13 +231,14 @@ const server = http.createServer(async (req, res) => {
   if (u.pathname === '/api/host/begin' && req.method === 'POST') {    // menu: Play -> startuje gre dla graczy z lobby
     if (gameRunning() && begun) return json(res, 200, {ok: true, again: true});
     const entries = SLOTS.filter(x => lobby[x]).map(x => ({slot: x, name: lobby[x].name, ready: lobby[x].ready}));
-    if (entries.length < 2) return json(res, 409, {error: 'Potrzeba co najmniej 2 graczy.'});
+    if (entries.length < 1) return json(res, 409, {error: 'Potrzeba co najmniej 1 gracza.'});
     const nr = entries.filter(e => !e.ready);
     if (nr.length) return json(res, 409, {error: 'Nie są gotowi: ' + nr.map(e => e.name).join(', ') + '.'});
     if (game) game.destroy();
-    const test = u.searchParams.get('test') === '1';   // tryb testowy: kazdy dostaje Wir (shuffle), zawsze zaczyna "Twoja stara"
-    game = createGame(entries, broadcast, test ? {testHand: ['shufflenow'], testFirst: 'Twoja stara'} : undefined); begun = true; dealt = false;
-    console.log('[begin] ' + entries.map(e => e.name).join(', ') + (test ? ' (test)' : ''));
+    // TRYB TESTOWY NA STALE: kazdy dostaje Wir (shuffle), zawsze zaczyna pierwszy zywy (nie-bot) gracz
+    const humanFirst = entries.find(e => !(lobby[e.slot] && lobby[e.slot].bot));
+    game = createGame(entries, broadcast, {testHand: ['shufflenow'], testFirst: humanFirst ? humanFirst.name : undefined}); begun = true; dealt = false;
+    console.log('[begin] ' + entries.map(e => e.name).join(', ') + ' (test)');
     pushPhones('begin', {}); broadcast();
     return json(res, 200, {ok: true});
   }
