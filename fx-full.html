@@ -539,7 +539,7 @@ function announceTurn(i, label) {
     const hdx = (st.left + st.width / 2) - (hr.left + hr.width / 2), hty = st.top + cy + D * s / 2 + hr.height * s / 2 - D * s * 0.2, hdy = hty - (hr.top + hr.height / 2);
     const handFrom = {translate: '0px 0px', rotate: '0deg', scale: '1'}, handTo = {translate: `${hdx}px ${hdy}px`, rotate: `${-P[i].r}deg`, scale: String(s)};
     sp.style.opacity = 0.18;
-    playSfx('lightswitch');
+    setTimeout(() => playSfx('lightswitch'), 750);
     hand.animate([handFrom, handTo], {duration: 700, easing: 'cubic-bezier(.3,1.35,.5,1)', fill: 'forwards'});
     playSfx('catswoosh');
     await fly.animate([{transform: 'none'}, {transform: tf}], {duration: 700, easing: 'cubic-bezier(.3,1.35,.5,1)', fill: 'forwards'}).finished;
