@@ -91,6 +91,21 @@ textarea{width:100%;height:150px;margin-top:6px;background:#120f19;color:#bdb5d1
 .hand i.up{height:3.6cqw;margin-left:-1.29cqw;background:url(/assets/cards/zombie.jpg) center/100% 100% #3b3157;box-shadow:0 0 1.2cqw #b6ff3c,0 0 3px #000a;z-index:3}
 .hand i.up.turnout{animation:turnout .23s ease-in forwards}
 @keyframes turnout{to{transform:rotate(var(--a)) rotateY(90deg)}}
+.flameEl{position:absolute;left:50%;top:50%;width:6cqw;height:9cqw;transform:translate(-50%,-100%) scale(var(--s,1));transform-origin:50% 100%;z-index:15;pointer-events:none;display:none}
+.flameEl.show{display:block}
+.flameEl .flameGlow{position:absolute;left:50%;bottom:6%;width:340%;height:340%;transform:translate(-50%,10%);border-radius:50%;background:radial-gradient(circle,rgba(130,220,255,.55) 0%,rgba(80,180,255,.26) 32%,rgba(50,140,255,.1) 58%,rgba(40,120,255,0) 78%);pointer-events:none;mix-blend-mode:screen;animation:flGlowPulse 2.6s ease-in-out infinite}
+.flameEl .flameSvg{position:relative;width:100%;height:100%;display:block;filter:drop-shadow(0 0 .5cqw rgba(140,225,255,.6));transform-origin:50% 96%;animation:flSway 2.3s ease-in-out infinite}
+.flameEl .fOuter1{transform-origin:50% 96%;animation:flFlicker1 1.7s ease-in-out infinite}
+.flameEl .fOuter2{transform-origin:50% 96%;animation:flFlicker2 2.1s ease-in-out infinite}
+.flameEl .fInner{transform-origin:50% 96%;animation:flFlicker3 1.3s ease-in-out infinite}
+@keyframes flSway{0%,100%{transform:rotate(-2.5deg) scaleY(1)}25%{transform:rotate(1.5deg) scaleY(1.03)}50%{transform:rotate(-1deg) scaleY(.97)}75%{transform:rotate(2deg) scaleY(1.02)}}
+@keyframes flFlicker1{0%,100%{transform:scaleX(1) scaleY(1)}30%{transform:scaleX(.94) scaleY(1.05)}60%{transform:scaleX(1.05) scaleY(.96)}}
+@keyframes flFlicker2{0%,100%{transform:scaleX(1) scaleY(1) translateX(0)}40%{transform:scaleX(.92) scaleY(1.06) translateX(.3px)}70%{transform:scaleX(1.06) scaleY(.95) translateX(-.3px)}}
+@keyframes flFlicker3{0%,100%{opacity:1;transform:scaleY(1)}35%{opacity:.88;transform:scaleY(1.08)}65%{opacity:1;transform:scaleY(.94)}}
+@keyframes flGlowPulse{0%,100%{opacity:.85;transform:translate(-50%,10%) scale(1)}50%{opacity:1;transform:translate(-50%,10%) scale(1.08)}}
+.eyeEl{position:absolute;left:50%;top:50%;width:1.4cqw;height:1.4cqw;transform:translate(-50%,-50%) scale(var(--s,1));z-index:15;pointer-events:none;display:none;filter:drop-shadow(0 .15cqw .25cqw rgba(0,0,0,.6))}
+.eyeEl.show{display:block}
+.eyeEl .eyeSvg{width:100%;height:100%;display:block;overflow:visible}
 </style>
 </head>
 <body class="nopanel full">
@@ -118,6 +133,8 @@ textarea{width:100%;height:150px;margin-top:6px;background:#120f19;color:#bdb5d1
     <div id="cutBanner"></div>
     <div id="dirWrap" title="Kierunek kolejki"><img id="dirPaw" src="/assets/ui/direction.png" alt=""></div>
     <div id="ask"><div class="box"><h3 id="askTitle">Którego gracza ożywić?</h3><div class="opts" id="askOpts"></div></div></div>
+    <div id="flamesLayer"></div>
+    <div id="eyesLayer"></div>
   </div>
 </div>
 <div id="panel">
@@ -794,6 +811,36 @@ addEventListener('keydown', e => { if (/INPUT|TEXTAREA|SELECT/.test(e.target.tag
 // klik w talie zawsze wyciaga bombe
 $('deckSlab').addEventListener('click', () => drawBomb());
 apply(load()); layoutSlabs(); $('spot').style.opacity = 0; P.forEach(p => FX.bomb.preload({cat: p.cat})); FX.summonPreload(); say('Kliknij PLAY.');
+// ---------- plomienie swiec i mrugajace oczy: statyczne dekoracje, pozycje/rozmiary/kolory ustalone w fx-setup.html ----------
+const FLAMES_FIXED = [{"x":32.7063,"y":74.082,"s":0.3},{"x":67.4151,"y":73.6505,"s":0.3}];
+const EYES_FIXED = [{"x":91.8083,"y":19.8597,"s":0.23,"c":"#ff2a2a"},{"x":90.8981,"y":53.8404,"s":0.31,"c":"#e3cb1c"},{"x":8.31309,"y":21.0465,"s":0.2,"c":"#ff0000"},{"x":8.00971,"y":21.1544,"s":0.2,"c":"#ff0000"},{"x":75.9102,"y":61.4995,"s":0.2,"c":"#ff0000"},{"x":76.8812,"y":61.0679,"s":0.2,"c":"#ff0000"},{"x":92.2936,"y":19.9676,"s":0.225,"c":"#ff0000"}];
+function flameSvgHtml() {
+  return `<div class="flameGlow"></div><svg class="flameSvg" viewBox="0 0 60 90"><defs>
+    <radialGradient id="flCore" cx="50%" cy="68%" r="55%"><stop offset="0" stop-color="#eaffff"/><stop offset=".45" stop-color="#9ef6ff"/><stop offset="1" stop-color="#2fb8ff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="flOuter" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#1c6fe0"/><stop offset=".55" stop-color="#2fa0ff"/><stop offset="1" stop-color="#bdeeff"/></linearGradient>
+    </defs>
+    <path class="fOuter1" d="M30 86 C14 86 9 68 14 52 C17 42 13 34 16 22 C18 30 24 30 26 22 C29 34 23 40 28 50 C33 42 30 34 34 26 C40 36 40 46 36 54 C44 48 45 36 41 24 C50 36 50 54 42 66 C50 60 52 48 49 38 C54 50 52 68 42 78 C48 74 51 66 50 58 C52 68 46 86 30 86 Z" fill="url(#flOuter)"/>
+    <path class="fOuter2" d="M30 84 C18 84 14 70 18 58 C20 50 17 44 19 35 C22 42 26 42 27 35 C30 44 26 49 29 56 C33 50 31 44 34 38 C39 46 38 54 35 60 C41 55 42 46 39 37 C46 46 45 60 39 69 C44 66 46 60 45 54 C47 62 42 74 30 74 L30 84 Z" fill="url(#flOuter)" opacity=".85"/>
+    <path class="fInner" d="M30 80 C21 80 19 68 22 59 C24 53 22 48 24 42 C26 48 29 48 30 42 C32 48 29 52 31 57 C34 52 32 48 34 44 C38 50 37 56 35 60 C40 56 40 49 38 43 C43 50 42 60 37 67 C40 64 41 59 40 55 C42 62 38 71 30 71 Z" fill="url(#flCore)"/>
+    </svg>`;
+}
+FLAMES_FIXED.forEach(d => {
+  const el = document.createElement('div');
+  el.className = 'flameEl show'; el.style.left = d.x + '%'; el.style.top = d.y + '%'; el.style.setProperty('--s', d.s);
+  el.innerHTML = flameSvgHtml();
+  $('flamesLayer').appendChild(el);
+});
+EYES_FIXED.forEach(d => {
+  const el = document.createElement('div');
+  el.className = 'eyeEl show'; el.style.left = d.x + '%'; el.style.top = d.y + '%'; el.style.setProperty('--s', d.s);
+  el.innerHTML = `<svg class="eyeSvg" viewBox="0 0 100 100"><circle class="eyeBase" cx="50" cy="50" r="48" fill="#050505"/><circle class="pupil" cx="50" cy="50" r="30" fill="${d.c}"/></svg>`;
+  $('eyesLayer').appendChild(el);
+});
+const BLINK_PERIOD = 5400, BLINK_DUR = 160;
+setInterval(() => {
+  document.querySelectorAll('.eyeEl .pupil').forEach(p => p.style.opacity = 0);
+  setTimeout(() => document.querySelectorAll('.eyeEl .pupil').forEach(p => p.style.opacity = 1), BLINK_DUR);
+}, BLINK_PERIOD);
 // ---------- taunt z telefonu: dzwiek na ekranie TV (megafon w /play) ----------
 if (new URLSearchParams(location.search).get('lobby')) {
   const tauntAudio = new Audio('/assets/sfx/taunt1.mp3');
