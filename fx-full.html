@@ -54,6 +54,20 @@ body.nopanel #panelBtn{right:10px}
 .cb{position:absolute;background:linear-gradient(#5a4b86,#3d3358);border-radius:2px;border-top:1px solid #8a78c4;transition:transform .16s ease-out}
 #cutBomb{position:absolute;z-index:9;border-radius:3px;background:linear-gradient(#ffb14a,#ff5a1e);box-shadow:0 0 10px #ff8a2a;transition:top .16s ease-out,transform .5s ease-in-out;opacity:0}
 #cutBanner{position:absolute;left:0;right:0;top:3.2cqw;z-index:31;display:none;text-align:center;font-size:3cqw;font-weight:800;letter-spacing:.06em;color:#fff;text-shadow:0 0 1.2cqw #ff7a2a,0 .2cqw .4cqw #000;pointer-events:none}
+/* ekran zwycieztwa (prawdziwa gra: t.over) */
+#winBanner{position:absolute;inset:0;z-index:40;display:none;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 45%,rgba(24,14,46,.6),rgba(4,2,10,.9));text-align:center;pointer-events:none}
+#winBanner .wTop{font-size:2.4cqw;font-weight:800;letter-spacing:.35em;color:#ffd166;text-shadow:0 0 1.4cqw #ff9d4d,0 .2cqw .4cqw #000}
+#winBanner .wAv{width:13cqw;height:13cqw;border-radius:50%;overflow:hidden;border:.5cqw solid var(--tc,#fff);box-shadow:0 0 3cqw var(--tc,#fff);margin:1.6cqw 0;position:relative}
+#winBanner .wAv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+#winBanner .wName{font-size:6.4cqw;font-weight:900;letter-spacing:.06em;color:#fff;text-shadow:0 0 3cqw var(--tc,#fff),0 0 1cqw var(--tc,#fff),0 .3cqw .6cqw #000}
+#winBanner .wSub{font-size:1.4cqw;color:#b8a9e6;margin-top:2.2cqw;letter-spacing:.08em}
+/* okno Veto na scenie: etykieta i pasek czasu pod karta na srodku */
+.vetoBox{position:fixed;left:50%;transform:translateX(-50%);z-index:67;text-align:center;pointer-events:none;font-family:Segoe UI,Arial,sans-serif;font-weight:800;letter-spacing:.06em;color:#fff;text-shadow:0 0 12px #ffb14a,0 2px 4px #000}
+.vetoBox.blocked{color:#ff5a4a;text-shadow:0 0 12px #d31a1a,0 2px 4px #000}
+.vetoBox .vb{height:8px;margin:8px auto 0;background:#0008;border-radius:4px;overflow:hidden;border:1px solid #ffb14a88}
+.vetoBox.blocked .vb{border-color:#d31a1a88}
+.vetoBox .vb i{display:block;height:100%;width:100%;background:#ffb14a;transform-origin:0 50%}
+.vetoBox.blocked .vb i{background:#d31a1a}
 #nopeWrap{position:relative;width:110px;height:110px;margin:8px auto}
 #nopeWrap svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
 #nopeBg{fill:none;stroke:#3a3150;stroke-width:5}
@@ -131,12 +145,15 @@ textarea{width:100%;height:150px;margin-top:6px;background:#120f19;color:#bdb5d1
     <div id="signLayer"></div>
     <div id="turnBanner"></div>
     <div id="cutBanner"></div>
+    <div id="winBanner"></div>
     <div id="dirWrap" title="Kierunek kolejki"><img id="dirPaw" src="/assets/ui/direction.png" alt=""></div>
     <div id="ask"><div class="box"><h3 id="askTitle">Którego gracza ożywić?</h3><div class="opts" id="askOpts"></div></div></div>
     <div id="flamesLayer"></div>
     <div id="eyesLayer"></div>
   </div>
 </div>
+<!-- PANEL TESTOWY (dev-tools): w trybie ?lobby=1 z prawdziwa gra (serwer) przyciski nizej NIE sa potrzebne do normalnego flow:
+     TV sama animuje stan z /lobby-events (event 'table'). Panel jest domyslnie schowany (klawisz P go pokazuje). -->
 <div id="panel">
   <h1>Cały stół</h1>
   <label>Kto dobiera Lont / gra Wskrzeszenie</label>
@@ -194,7 +211,7 @@ textarea{width:100%;height:150px;margin-top:6px;background:#120f19;color:#bdb5d1
 const $ = id => document.getElementById(id);
 const CATS = '/assets/fx/cats', SW = 1344, SH = 756, KEY = 'fx_full2';
 const rnd = (a, b) => a + Math.random() * (b - a);
-
+const LOBBY = !!new URLSearchParams(location.search).get('lobby');   // tryb prawdziwej gry: stan z serwera
 // ---------- scena: talia i odrzucone na grobach ----------
 const SLABS = {deckSlab: [[423, 249], [600, 249], [600, 496], [423, 496]], discSlab: [[746.4, 249], [923.6, 249], [923.6, 496], [746.4, 496]]};
 function homography(src, dst) {
@@ -406,8 +423,14 @@ function summonNow(name) { summonP = FX.summon(Object.assign({}, FX.SUMMON_DEFAU
 function drawBomb() {
   if (bombLive() || busy) return; let i = +$('who').value;
   if (P[i].dead) { const nxt = [1, 2, 3].map(k => (i + k) % P.length).find(j => !P[j].dead); if (nxt == null) { say('Nikt nie żyje.'); return; } i = nxt; $('who').value = i; }   // martwy nie dobiera: bierze nastepny zywy
-  const o = read(); bombIdx = i; clearTimeout(autoTimer); say(P[i].n + ' dobiera Lont…');
-  ctl = FX.bomb.start({hideEls: [$('spot')], cat: P[i].cat, by: P[i].n, introMs: o.introMs, fuseMs: o.fuseMs, defuseMs: o.defuseMs, catBoomMs: o.catBoomMs, shake: o.shake, stageOpacity: o.stageOp / 100,
+  const o = read(); startBombFx(i, o);
+  if (o.auto === 'defuse') autoTimer = setTimeout(playRes, 4000);
+  if (o.auto === 'defuseLate') autoTimer = setTimeout(playRes, o.introMs + o.fuseMs - 1000);
+}
+// scena Lontu dla gracza i; wspolna dla panelu testowego (drawBomb) i prawdziwej gry (bombTask). o: introMs, fuseMs, defuseMs, catBoomMs, shake, stageOp, remainMs
+function startBombFx(i, o) {
+  bombIdx = i; clearTimeout(autoTimer); say(P[i].n + ' dobiera Lont…');
+  ctl = FX.bomb.start({hideEls: [$('spot')], cat: P[i].cat, by: P[i].n, introMs: o.introMs, fuseMs: o.fuseMs, remainMs: o.remainMs, defuseMs: o.defuseMs, catBoomMs: o.catBoomMs, shake: o.shake, stageOpacity: o.stageOp / 100,
     deckEl: $('deckCard'), shakeTarget: $('app'), avatarEl: $('av' + i),
     onTake: () => { avImg(i).style.visibility = 'hidden'; },
     onBurnt: () => setDead(i),
@@ -419,8 +442,7 @@ function drawBomb() {
     else if (mine.outcome === 'defused') { avImg(i).style.visibility = 'visible'; say(P[i].n + ' ocalony.'); }
     bombIdx = -1;
   });
-  if (o.auto === 'defuse') autoTimer = setTimeout(playRes, 4000);
-  if (o.auto === 'defuseLate') autoTimer = setTimeout(playRes, o.introMs + o.fuseMs - 1000);
+  return mine;
 }
 function doExplode() { if (bombLive()) ctl.explode(); }
 
@@ -623,12 +645,16 @@ function bombSpot() {
   const VW = innerWidth, VH = innerHeight, bombW = Math.min(0.22 * VW, VH * 0.5), cs = bombW * 1.25, cw = Math.min(VW * 0.13, 260);
   return {x: (VW - (bombW + VW * 0.02 + cs)) / 2 + bombW / 2, y: VH * 0.42, w: cw, h: cw * 1.4};
 }
-async function drawCard() {
+async function drawCard() {      // dev-tools (panel testowy): lokalnie losuje i animuje; w prawdziwej grze dobieranie zalatwia serwer, a TV tylko woła drawAnim
   if (busy || bombLive()) return;
   const i = turn, mode = $('drawMode').value;
   if (mode === 'bomb' || (mode === 'random' && Math.random() < 0.2)) { $('who').value = i; drawBomb(); return; }   // bomba: normalna scena Lontu
   busy = true;
-  try {
+  try { await drawAnim(i); } finally { busy = false; }
+}
+// sama animacja dobrania karty (bez zadnego wolania serwera); toCount = liczba kart na rece po dobraniu (z serwera), domyslnie +1
+async function drawAnim(i, toCount) {
+  {
     playDealSfx();
     const sp = bombSpot(), dr = $('deckCard').getBoundingClientRect(), el = document.createElement('div');
     el.style.cssText = `position:fixed;left:${sp.x}px;top:${sp.y}px;width:${sp.w}px;height:${sp.h}px;margin:${-sp.h / 2}px 0 0 ${-sp.w / 2}px;z-index:66;border-radius:12px;overflow:hidden;background:url(/assets/cards/back.jpg) center/cover #3b3157;box-shadow:0 8px 30px #000a;pointer-events:none;opacity:0`;
@@ -642,10 +668,10 @@ async function drawCard() {
     const hr = $('pl' + i).querySelector('.hand').getBoundingClientRect(), tx = hr.left + hr.width / 2 - sp.x, ty = hr.top + hr.height / 2 - sp.y, sc = ($('stage').getBoundingClientRect().width * 0.022) / sp.h;
     await el.animate([{transform: 'none'}, {transform: `translate(${tx * 0.5}px,${ty * 0.5 - 50}px) rotate(380deg) scale(${(1 + sc) / 2})`, offset: 0.55}, {transform: `translate(${tx}px,${ty}px) rotate(760deg) scale(${sc})`}],
       {duration: 420, easing: 'cubic-bezier(.45,0,.8,.7)', fill: 'forwards'}).finished;       // spin i rzut w strone gracza
-    el.remove(); P[i].c = Math.min(MAXC, P[i].c + 1); renderHand(i, true);                   // +1 karta na podgladzie przy nagrobku
+    el.remove(); P[i].c = Math.min(MAXC, toCount != null ? toCount : P[i].c + 1); renderHand(i, true);                   // +1 karta na podgladzie przy nagrobku
     $('deckCard').animate([{transform: 'translateY(0)'}, {transform: 'translateY(2px)', offset: 0.5}, {transform: 'none'}], {duration: 220});
     say(`${P[i].n} dobrał kartę (${P[i].c} na ręce).`);
-  } finally { busy = false; }
+  }
 }
 function askWho(dead, by) {
   return new Promise(res => {
@@ -792,7 +818,13 @@ async function playGame() {
   playSfx('dealtheme', 0.6);
   if (new URLSearchParams(location.search).get('lobby')) fetch('/api/host/dealt', {method: 'POST'}).catch(() => {});   // telefony: mozna pokazac rece
   await wait(600);
-  const first = Math.floor(Math.random() * P.length);       // losowy gracz zaczyna
+  if (LOBBY) {
+    // prawdziwa gra: pierwszego gracza wyznacza serwer (t.cur), TV nie losuje
+    await Promise.race([firstTable, wait(15000)]);
+    if (latestTable && latestTable.game) { await startSync(latestTable); return; }
+    say('Brak gry na serwerze: lokalne losowanie pierwszego gracza (awaryjnie).');
+  }
+  const first = Math.floor(Math.random() * P.length);       // losowy gracz zaczyna (tylko tryb bez serwera / dev)
   turn = first; applyTurnUi(first);
   await announceTurn(first, `GRĘ ROZPOCZYNA ${P[first].n.toLocaleUpperCase('pl')}`);
   say(`Grę rozpoczyna ${P[first].n}.`);
@@ -817,7 +849,7 @@ addEventListener('keydown', e => {
   if (escTimes.length >= 3) { escTimes = []; fetch('/api/host/endgame', {method: 'POST'}).catch(() => {}); say('Gra zakończona (3x ESC). Powrót do lobby.'); }
 });
 // klik w talie zawsze wyciaga bombe
-$('deckSlab').addEventListener('click', () => drawBomb());
+$('deckSlab').addEventListener('click', () => { if (LOBBY && tableSeen) return; drawBomb(); });   // w prawdziwej grze klik w talie nic nie robi (Lont przychodzi z serwera)
 apply(load()); layoutSlabs(); $('spot').style.opacity = 0; P.forEach(p => FX.bomb.preload({cat: p.cat})); FX.summonPreload(); say('Kliknij PLAY.');
 // ---------- plomienie swiec i mrugajace oczy: statyczne dekoracje, pozycje/rozmiary/kolory ustalone w fx-setup.html ----------
 const FLAMES_FIXED = [{"x":32.7063,"y":74.082,"s":0.3},{"x":67.4151,"y":73.6505,"s":0.3}];
@@ -849,14 +881,176 @@ setInterval(() => {
   document.querySelectorAll('.eyeEl .pupil').forEach(p => p.style.opacity = 0);
   setTimeout(() => document.querySelectorAll('.eyeEl .pupil').forEach(p => p.style.opacity = 1), BLINK_DUR);
 }, BLINK_PERIOD);
-// ---------- taunt z telefonu: dzwiek na ekranie TV (megafon w /play) ----------
-if (new URLSearchParams(location.search).get('lobby')) {
+// ---------- PRAWDZIWA GRA: stan z serwera (/lobby-events, event 'table' = game.viewFor(null)) ----------
+// TV tylko animuje: serwer juz wie co sie stalo. Roznice miedzy poprzednim (lastTable) a nowym stanem zamieniamy na zadania,
+// ktore ida po kolei w kolejce Q (zeby np. zapowiedz tury nie weszla w srodek sceny Lontu). Wyjatek: wynik Lontu (bombSignal) trafia do sceny od razu.
+let lastTable = null, latestTable = null, tvReady = false, tableSeen = false, firstTableRes = null, Q = Promise.resolve();
+const firstTable = new Promise(r => { firstTableRes = r; });
+const enqueue = fn => { Q = Q.then(fn).catch(e => console.error('sync', e)); return Q; };
+const sanName = s => String(s).replace(/[<>&"'`]/g, '').slice(0, 20);
+// indeks gracza w P dla imienia z widoku serwera. t.players ma kolejnosc entries (SLOTS jak w lobby), tak jak P, wiec najpierw indeks; w razie rozjazdu po nazwie
+function pIdx(t, name) {
+  const k = t.players.findIndex(x => x.name === name); if (k < 0) return -1;
+  if (k < P.length && P[k].n === (sanName(name) || ('Gracz ' + (k + 1)))) return k;
+  const j = P.findIndex(p => p.n === sanName(name)); return j >= 0 ? j : (k < P.length ? k : -1);
+}
+const cardSrc = img => `/assets/cards/${img}.jpg`;
+let shownDisc = null;
+const setDiscardSrv = src => { shownDisc = src; setDiscard(src); };
+function setCountP(i, n) { n = Math.min(MAXC, n); if (P[i].c !== n) { P[i].c = n; renderHand(i); } }
+const bombState = {};            // seq lontu -> ostatni stan z serwera (burning / exploded / defused)
+let bombRun = null, pendRun = null;
+function bombSignal(t) {
+  const b = t.bomb; if (!b) return;
+  bombState[b.seq] = b.state;
+  if (bombRun && bombRun.seq === b.seq && b.state !== 'burning' && bombRun.resolve) bombRun.resolve(b.state);
+}
+// karta leci z reki gracza i na srodek ekranu (jak w playSkip); zwraca element po dolocie
+async function flyFromHand(i, src, w, h, topPct, offX, glow) {
+  const el = document.createElement('div');
+  el.style.cssText = `position:fixed;left:50%;top:${topPct}%;width:${w}px;height:${h}px;margin:${-h / 2}px 0 0 ${-w / 2}px;z-index:66;pointer-events:none;opacity:0`;
+  el.innerHTML = `<div style="position:absolute;inset:0;border-radius:12px;overflow:hidden;background:#3b3157;box-shadow:0 0 28px 6px ${glow || 'rgba(255,200,80,.45)'},0 12px 36px #000a"><img src="${src}" alt="" style="width:100%;height:100%;object-fit:cover;display:block"></div>`;
+  document.body.appendChild(el);
+  const hr = i >= 0 ? $('pl' + i).querySelector('.hand').getBoundingClientRect() : {left: innerWidth / 2, top: innerHeight, width: 0, height: 0};
+  const dx = hr.left + hr.width / 2 - innerWidth / 2, dy = hr.top + hr.height / 2 - innerHeight * topPct / 100;
+  playDealSfx();
+  await el.animate([{opacity: 0, transform: `translate(${dx}px,${dy}px) scale(.25) rotate(-10deg)`}, {opacity: 1, transform: `translate(${offX}px,0)`}], {duration: 550, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards'}).finished;
+  return el;
+}
+const VETO_W = () => Math.min(innerWidth * 0.13, 250), VETO_TOP = 42;
+function vetoTimer(p, rx) {                // etykieta + pasek czasu okna Veto (czas z serwera, pomniejszony o to, co juz uplynelo od odbioru zdarzenia)
+  if (!pendRun || !p) return;
+  const left = Math.max(0, p.msLeft - (performance.now() - rx));
+  pendRun.box.classList.toggle('blocked', !p.active);
+  pendRun.lab.textContent = (p.active ? 'VETO? ' : 'ZABLOKOWANE: ') + pendRun.label;
+  const bar = pendRun.bar; bar.getAnimations().forEach(a => a.cancel());
+  bar.animate([{transform: `scaleX(${Math.min(1, left / 5000)})`}, {transform: 'scaleX(0)'}], {duration: left, easing: 'linear', fill: 'forwards'});
+}
+function makePendRun(label, src) {
+  const w = VETO_W(), h = w * 1.4, box = document.createElement('div');
+  box.className = 'vetoBox'; box.style.top = `calc(${VETO_TOP}% + ${h / 2 + 14}px)`; box.style.width = w * 1.5 + 'px'; box.style.fontSize = Math.max(14, w * 0.11) + 'px';
+  box.innerHTML = '<div class="vl"></div><div class="vb"><i></i></div>'; document.body.appendChild(box);
+  pendRun = {el: null, box, lab: box.firstChild, bar: box.querySelector('i'), label, src, w, h, blocked: false};
+  return pendRun;
+}
+async function vetoOpen(t) {              // ktos zagral karte: leci na srodek stolu i wisi, dopoki trwa okno Veto
+  const lp = t.lastPlay, by = pIdx(t, lp.by), src = cardSrc(lp.img);
+  if (pendRun) { pendRun.box.remove(); if (pendRun.el) pendRun.el.remove(); pendRun = null; }
+  if (by >= 0) setCountP(by, t.players[by].count);
+  const run = makePendRun(t.pending ? t.pending.label : lp.n, src);
+  say(`${lp.by} zagrywa: ${lp.n}…`);
+  run.el = await flyFromHand(by, src, run.w, run.h, VETO_TOP, 0);
+  if (pendRun === run) vetoTimer(t.pending, t.rx);
+}
+async function vetoNope(t) {              // ktos zagral Veto!: karta leci obok, parzysta liczba Veto zdejmuje pieczatke, nieparzysta ja stempluje
+  const lp = t.lastPlay, by = pIdx(t, lp.by);
+  if (!pendRun) { if (!t.pending) return; const r = makePendRun(t.pending.label, cardSrc('back')); r.el = await flyFromHand(-1, r.src, r.w, r.h, VETO_TOP, 0); }
+  const run = pendRun;
+  if (by >= 0) setCountP(by, t.players[by].count);
+  const nw = run.w * 0.75, nh = nw * 1.4, nel = await flyFromHand(by, cardSrc('nope'), nw, nh, VETO_TOP, run.w * 0.75, 'rgba(255,60,40,.5)');
+  say(`${lp.by} zagrywa Veto!`);
+  if (!t.pending) { nel.remove(); return; }
+  run.blocked = !t.pending.active;
+  if (run.blocked) { const st = FX.nope.stamp(run.el, Object.assign({}, FX.NOPE_DEFAULTS, {shakeTarget: $('app')})); await st.landed; }
+  else FX.nope.clear(run.el);
+  nel.animate([{opacity: 1}, {opacity: 0}], {duration: 450, delay: 300, fill: 'forwards'}).onfinish = () => nel.remove();
+  vetoTimer(t.pending, t.rx);
+}
+async function vetoClose() {              // okno Veto minelo: karta leci na stos odrzuconych (z pieczatka, jesli zablokowana)
+  const run = pendRun; if (!run) return; pendRun = null;
+  run.box.remove();
+  if (!run.el) return;
+  const r = $('discSlab').getBoundingClientRect(), tx = r.left + r.width / 2 - innerWidth / 2, ty = r.top + r.height / 2 - innerHeight * VETO_TOP / 100, sc = r.width / run.w * 0.92;
+  await run.el.animate([{transform: 'none'}, {transform: `translate(${tx}px,${ty}px) scale(${sc})`}], {duration: 550, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards'}).finished;
+  setDiscardSrv(run.src); run.el.remove();
+  if (run.blocked) FX.nope.stamp($('discSlab').querySelector('.c'), Object.assign({}, FX.NOPE_DEFAULTS, {startScale: 1, slamMs: 30, cardShake: 0, screenShake: 0, splatter: 0}));
+  say(run.blocked ? `Zablokowane przez Veto: ${run.label}.` : `Wykonano: ${run.label}.`);
+}
+async function bombTask(t) {              // Lont z serwera: scena z introMs/fuseMs z serwera, a wynik (wybuch / zgaszenie) tez czytamy z serwera
+  const b = t.bomb, i = pIdx(t, b.by); if (i < 0) return;
+  const remain = Math.max(0, b.msLeft - (performance.now() - t.rx));
+  const run = {seq: b.seq, resolve: null}; bombRun = run;
+  const c = startBombFx(i, Object.assign(read(), {introMs: b.introMs, fuseMs: b.fuseMs, defuseMs: b.defuseMs, remainMs: remain}));
+  const st0 = bombState[b.seq];
+  const res = st0 && st0 !== 'burning' ? st0 : await Promise.race([new Promise(r => { run.resolve = r; }), c.done.then(() => 'local')]);
+  if (res === 'defused') {
+    const anyDead = P.some(p => p.dead);
+    c.hold();                                                       // lont przestaje sie palic
+    if (anyDead) { await summonNow(P[i].n); setDiscardSrv(ZOMBIE); } // ktos martwy: animacja przywolania (karta leci na discard)
+    else { await showPlayedCard(); shownDisc = ZOMBIE; }
+    c.defuse(); await c.done;
+  } else {
+    if (res === 'exploded') c.explode();
+    await c.done;
+    if (!P[i].dead) setDead(i);
+    setDiscardSrv(cardSrc('explode'));                              // Lont laduje na stosie odrzuconych (serwer: die())
+  }
+  bombRun = null;
+}
+async function srvTurn(i, t, label) {
+  turn = i; applyTurnUi(i);
+  const x = t.turnsLeft > 1 ? ` (x${t.turnsLeft})` : '';
+  await announceTurn(i, label || `TURA GRACZA: ${P[i].n.toLocaleUpperCase('pl')}${x}`);
+}
+async function deathTask(i) { if (P[i].dead) return; setCountP(i, 0); setDead(i); signFall(i); say(P[i].n + ' zginął.'); await sleep(600); }
+async function reviveTask(i) { if (!P[i].dead) return; await reviveFx(i); say(P[i].n + ' wraca do gry.'); }
+async function showWinner(t) {
+  const i = pIdx(t, t.winner), name = String(t.winner || '?'), box = $('winBanner');
+  const col = i >= 0 ? PCOL[i] : '#ffd166', av = i >= 0 ? `${CATS}/${P[i].cat}/avatar-idle.webp` : '';
+  box.style.setProperty('--tc', col);
+  box.innerHTML = `<div class="wTop">KONIEC GRY</div>${av ? `<div class="wAv"><img src="${av}" alt=""></div>` : ''}<div class="wName"></div><div class="wSub">Wciśnij 3x ESC, aby wrócić do lobby</div>`;
+  box.querySelector('.wName').textContent = 'Wygrywa ' + name;
+  box.style.display = 'flex'; $('turnBanner').style.opacity = 0;
+  await box.animate([{opacity: 0, transform: 'scale(1.08)'}, {opacity: 1, transform: 'none'}], {duration: 700, easing: 'ease-out', fill: 'forwards'}).finished;
+  say('Wygrywa ' + name + '.');
+}
+function syncFromServer(t) {
+  t.rx = performance.now(); latestTable = t;
+  if (!tableSeen) { tableSeen = true; firstTableRes(t); if (!document.body.classList.contains('nopanel')) setPanel(false); }   // prawdziwa gra: panel testowy niepotrzebny (P nadal go pokazuje)
+  bombSignal(t);
+  if (!tvReady) { return; }                                         // przed koncem rozdania (intro + dealOpening) tylko zapamietujemy najnowszy stan
+  const L = lastTable; lastTable = t; if (!L) return;
+  let flight = false;
+  const lpNew = t.lastPlay && (!L.lastPlay || t.lastPlay.seq !== L.lastPlay.seq);
+  if (lpNew && (t.lastPlay.kind === 'play' || t.lastPlay.kind === 'combo')) { flight = true; enqueue(() => vetoOpen(t)); }
+  else if (lpNew && t.lastPlay.kind === 'nope') { flight = true; enqueue(() => vetoNope(t)); }
+  if (L.pending && !t.pending) { flight = true; enqueue(() => vetoClose()); }
+  if (t.bomb && t.bomb.state === 'burning' && (!L.bomb || L.bomb.seq !== t.bomb.seq)) { flight = true; enqueue(() => bombTask(t)); }
+  const dDeck = t.deckCount - L.deckCount;
+  t.players.forEach((pl, k) => {
+    const i = pIdx(t, pl.name), o = L.players[k]; if (i < 0 || !o) return;
+    if (o.alive && !pl.alive) enqueue(() => deathTask(i));
+    else if (!o.alive && pl.alive) enqueue(() => reviveTask(i));
+    if (pl.count !== o.count) {
+      if (pl.count === o.count + 1 && dDeck === -1) enqueue(() => drawAnim(i, pl.count));   // dobranie z talii: animacja talia -> reka
+      else enqueue(() => setCountP(i, pl.count));
+    }
+  });
+  if (t.cur !== L.cur && !t.over) { const i = pIdx(t, t.cur); if (i >= 0) enqueue(() => srvTurn(i, t)); }
+  if (t.over && !L.over) enqueue(() => showWinner(t));
+  if (!flight && !t.pending && t.discardTop && cardSrc(t.discardTop.img) !== shownDisc && !(t.bomb && t.bomb.state === 'burning')) { const s = cardSrc(t.discardTop.img); enqueue(() => { if (!pendRun) setDiscardSrv(s); }); }
+}
+// pierwszy stan po rozdaniu: ustawia stol zgodnie z serwerem (takze przy dolaczeniu TV w trakcie partii) i zapowiada gracza z t.cur
+async function startSync(t) {
+  lastTable = t; tvReady = true;
+  t.players.forEach((pl, k) => { const i = pIdx(t, pl.name); if (i < 0) return; setCountP(i, pl.count); if (!pl.alive) { setDead(i); signFall(i); } });
+  if (t.discardTop) setDiscardSrv(cardSrc(t.discardTop.img));
+  if (t.over) { await showWinner(t); return; }
+  const i = pIdx(t, t.cur); if (i < 0) return;
+  const fresh = !t.lastPlay;                                        // nikt jeszcze nic nie zagral: poczatek partii
+  say(fresh ? `Grę rozpoczyna ${P[i].n}.` : `Tura: ${P[i].n}.`);
+  await enqueue(() => srvTurn(i, t, fresh ? `GRĘ ROZPOCZYNA ${P[i].n.toLocaleUpperCase('pl')}` : null));
+}
+// ---------- taunt z telefonu: dzwiek na ekranie TV (megafon w /play) + stan gry ----------
+if (LOBBY) {
   const tauntAudio = new Audio('/assets/sfx/taunt1.mp3');
-  new EventSource('/lobby-events').addEventListener('taunt', e => {
+  const es = new EventSource('/lobby-events');
+  es.addEventListener('taunt', e => {
     const d = JSON.parse(e.data);
     say(`${d.by || 'Gracz'} odpala dzwiek...`);
     try { tauntAudio.currentTime = 0; tauntAudio.play().catch(() => {}); } catch (err) {}
   });
+  es.addEventListener('table', e => { let t; try { t = JSON.parse(e.data); } catch (err) { return; } if (t && t.game) syncFromServer(t); });
 }
 </script>
 </body>
